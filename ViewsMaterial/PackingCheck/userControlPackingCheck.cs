@@ -1100,8 +1100,10 @@ namespace RawMat.ViewsMaterial.PackingCheck
                         if (rbNg.Checked)
                         {
                             propQA.judge = "0";
-                            propQA.inProcStatus = (employee.EMP_LEVEL == "1") ? "0" : "6";
-                            propQA.reportStatus = (employee.EMP_LEVEL == "1") ? "0" : "6";
+                            // NG ทุก level ส่งไป Pending ให้ Admin ตัดสินที่หน้า Packing Check Pending (user ขอ 2026-11-25)
+                            // เดิม Admin กด NG ได้ 0 = ปิดใบเป็น NG ทันที ใบหายจากทั้งหน้าเลือกใบและหน้า Pending ทั้งที่ข้อความพาไปหน้า Pending
+                            propQA.inProcStatus = ((int)ProcStatus.Pending).ToString();
+                            propQA.reportStatus = ((int)ProcStatus.Pending).ToString();
                         }
                         else if (rbOk.Checked)
                         {
@@ -1354,9 +1356,8 @@ namespace RawMat.ViewsMaterial.PackingCheck
                         if (rbNg.Checked)
                         {
                             propQA.judge = "0";
-                            propQA.inProcStatus = (employee.EMP_LEVEL == "1") ? "0" : "6";
-                            propQA.reportStatus = (employee.EMP_LEVEL == "1") ? "0" : "6";
-
+                            propQA.inProcStatus = ((int)ProcStatus.Pending).ToString();
+                            propQA.reportStatus = ((int)ProcStatus.Pending).ToString();
                         }
                         // เช็คว่าเลือก OK
                         else if (rbOk.Checked)

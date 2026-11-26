@@ -34,6 +34,7 @@ namespace RawMat.ViewsMaterial.Setting
             this.dtgEmployeeSetting = new Bunifu.Framework.UI.BunifuCustomDataGrid();
             this.panel2 = new System.Windows.Forms.Panel();
             this.btnAddNewEquipment = new Bunifu.Framework.UI.BunifuFlatButton();
+            this.btnExportEquipment = new Bunifu.Framework.UI.BunifuFlatButton();
             this.btnClear = new Bunifu.Framework.UI.BunifuFlatButton();
             this.btnSearch = new Bunifu.Framework.UI.BunifuFlatButton();
             this.label2 = new System.Windows.Forms.Label();
@@ -87,6 +88,7 @@ namespace RawMat.ViewsMaterial.Setting
             // panel2
             // 
             this.panel2.BackColor = System.Drawing.Color.White;
+            this.panel2.Controls.Add(this.btnExportEquipment);
             this.panel2.Controls.Add(this.btnAddNewEquipment);
             this.panel2.Controls.Add(this.btnClear);
             this.panel2.Controls.Add(this.btnSearch);
@@ -101,7 +103,7 @@ namespace RawMat.ViewsMaterial.Setting
             // btnAddNewEquipment
             // 
             this.btnAddNewEquipment.Activecolor = System.Drawing.Color.FromArgb(((int)(((byte)(46)))), ((int)(((byte)(139)))), ((int)(((byte)(87)))));
-            this.btnAddNewEquipment.BackColor = System.Drawing.Color.Pink;
+            this.btnAddNewEquipment.BackColor = System.Drawing.Color.Red;
             this.btnAddNewEquipment.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.btnAddNewEquipment.BorderRadius = 0;
             this.btnAddNewEquipment.ButtonText = "+ Add New Equipment";
@@ -120,7 +122,7 @@ namespace RawMat.ViewsMaterial.Setting
             this.btnAddNewEquipment.IsTab = false;
             this.btnAddNewEquipment.Location = new System.Drawing.Point(856, 11);
             this.btnAddNewEquipment.Name = "btnAddNewEquipment";
-            this.btnAddNewEquipment.Normalcolor = System.Drawing.Color.Pink;
+            this.btnAddNewEquipment.Normalcolor = System.Drawing.Color.Red;
             this.btnAddNewEquipment.OnHovercolor = System.Drawing.Color.Pink;
             this.btnAddNewEquipment.OnHoverTextColor = System.Drawing.Color.Red;
             this.btnAddNewEquipment.selected = false;
@@ -130,7 +132,41 @@ namespace RawMat.ViewsMaterial.Setting
             this.btnAddNewEquipment.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
             this.btnAddNewEquipment.Textcolor = System.Drawing.Color.White;
             this.btnAddNewEquipment.TextFont = new System.Drawing.Font("Microsoft YaHei", 12F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            // 
+            //
+            // btnExportEquipment
+            //
+            this.btnExportEquipment.Activecolor = System.Drawing.Color.FromArgb(((int)(((byte)(46)))), ((int)(((byte)(139)))), ((int)(((byte)(87)))));
+            this.btnExportEquipment.BackColor = System.Drawing.Color.Green;
+            this.btnExportEquipment.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
+            this.btnExportEquipment.BorderRadius = 0;
+            this.btnExportEquipment.ButtonText = "Export";
+            this.btnExportEquipment.DisabledColor = System.Drawing.Color.Gray;
+            this.btnExportEquipment.Iconcolor = System.Drawing.Color.Transparent;
+            this.btnExportEquipment.Iconimage = null;
+            this.btnExportEquipment.Iconimage_right = null;
+            this.btnExportEquipment.Iconimage_right_Selected = null;
+            this.btnExportEquipment.Iconimage_Selected = null;
+            this.btnExportEquipment.IconMarginLeft = 0;
+            this.btnExportEquipment.IconMarginRight = 0;
+            this.btnExportEquipment.IconRightVisible = true;
+            this.btnExportEquipment.IconRightZoom = 0D;
+            this.btnExportEquipment.IconVisible = true;
+            this.btnExportEquipment.IconZoom = 90D;
+            this.btnExportEquipment.IsTab = false;
+            this.btnExportEquipment.Location = new System.Drawing.Point(966, 44);
+            this.btnExportEquipment.Name = "btnExportEquipment";
+            this.btnExportEquipment.Normalcolor = System.Drawing.Color.Green;
+            this.btnExportEquipment.OnHovercolor = System.Drawing.Color.Lime;
+            this.btnExportEquipment.OnHoverTextColor = System.Drawing.Color.Green;
+            this.btnExportEquipment.selected = false;
+            this.btnExportEquipment.Size = new System.Drawing.Size(90, 27);
+            this.btnExportEquipment.TabIndex = 9;
+            this.btnExportEquipment.Text = "Export";
+            this.btnExportEquipment.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.btnExportEquipment.Textcolor = System.Drawing.Color.White;
+            this.btnExportEquipment.TextFont = new System.Drawing.Font("Microsoft YaHei", 12F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnExportEquipment.Click += new System.EventHandler(this.btnExportEquipment_Click);
+            //
             // btnClear
             // 
             this.btnClear.Activecolor = System.Drawing.Color.FromArgb(((int)(((byte)(46)))), ((int)(((byte)(139)))), ((int)(((byte)(87)))));
@@ -290,5 +326,6 @@ namespace RawMat.ViewsMaterial.Setting
         private System.Windows.Forms.Panel panel1;
         private System.Windows.Forms.Panel panel3;
         private Bunifu.Framework.UI.BunifuFlatButton btnAddNewEquipment;
+        private Bunifu.Framework.UI.BunifuFlatButton btnExportEquipment;
     }
 }

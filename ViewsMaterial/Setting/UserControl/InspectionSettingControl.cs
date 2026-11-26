@@ -1,5 +1,6 @@
 ﻿using RawMat.Controllers;
 using RawMat.Property;
+using RawMat.Utilities;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -288,6 +289,11 @@ namespace RawMat.ViewsMaterial.Setting
             txtMCodeSearch.Text = "";
             cboStatus.SelectedValue = "";
             LoadData();
+        }
+
+        private void btnExportInspection_Click(object sender, EventArgs e)
+        {
+            GridExcelExporter.Export(dtgInspectionSetting, "Inspection Setting", this);
         }
 
         private void btnAddNew_Click(object sender, EventArgs e)

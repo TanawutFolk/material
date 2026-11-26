@@ -874,7 +874,7 @@ namespace RawMat.ViewsMaterial.RegularCheck
             foreach (DataRow row in propQA.dtCavity.Rows)
             {
                 if (!int.TryParse(row["SAMPLING_QTY"]?.ToString(), out int qty) || qty < 0
-                    || (IsSplitPieceMCode() && qty != SplitPieceQtyPerCavity))
+                    || (IsSplitPieceMCode() && qty % SplitPiecesPerSet != 0))
                 {
                     return false;
                 }
@@ -1024,11 +1024,12 @@ namespace RawMat.ViewsMaterial.RegularCheck
 
                 if (int.TryParse(row.Cells["SAMPLING_QTY"].Value?.ToString(), out int qty) && qty >= 0)
                 {
-                    // ชิ้นที่ 1 กับ 2 วัดคนละจุด ถ้า cavity ไหนไม่ใช่ 2 ชิ้นจะได้จุดวัดไม่ครบหรือเกิน
-                    if (IsSplitPieceMCode() && qty != SplitPieceQtyPerCavity)
+                    // ชิ้นผ่าแนวตั้งกับแนวนอนวัดคนละจุด ต้องเก็บเป็นคู่ ไม่งั้นจุดวัดจะไม่ครบชุด
+                    // cavity ที่ไม่มีใน lot กรอก 0 ได้ แล้วไปเพิ่มคู่ที่ cavity อื่นให้ยอดรวมครบ (เช่น E=4 F=0 G=4 H=0)
+                    if (IsSplitPieceMCode() && qty % SplitPiecesPerSet != 0)
                     {
-                        MessageBox.Show($"{SplitPieceMCode} ต้องกรอก {SplitPieceQtyPerCavity} ชิ้นทุก Cavity\n" +
-                            "(ชิ้นที่ 1 ผ่าแนวตั้ง / ชิ้นที่ 2 ผ่าแนวนอน)", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        MessageBox.Show($"{SplitPieceMCode} ต้องกรอกเป็นคู่ต่อ Cavity (0, 2, 4, ...)\n" +
+                            "(แต่ละคู่ : ชิ้นแรกผ่าแนวตั้ง / ชิ้นที่สองผ่าแนวนอน)", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         return;
                     }
 
@@ -1066,13 +1067,14 @@ namespace RawMat.ViewsMaterial.RegularCheck
             UpdateRecordButtonMode();
         }
 
-        // SHIN005-01 วัดแบบผ่าชิ้นงาน แต่ละ cavity เก็บ 2 ชิ้น แต่ละชิ้นวัดคนละชุดจุด (QA อธิบาย 2026-11-02)
+        // SHIN005-01 วัดแบบผ่าชิ้นงาน เก็บเป็นคู่ แต่ละชิ้นในคู่วัดคนละชุดจุด (QA อธิบาย 2026-11-02)
         //   ชิ้นที่ 1 : วัดทั้งชิ้น ⑨⑩⑪ แล้วผ่าแนวตั้งวัด ⑥⑦⑬ ด้าน PET/Y  = POINT_ORDER 1-9
         //   ชิ้นที่ 2 : ชิ้นใหม่ผ่าแนวนอน วัด ⑧⑫ ด้านบน/ล่าง             = POINT_ORDER 10-13
+        // ปกติ cavity ละ 1 คู่ แต่ lot ที่มาไม่ครบทุก cavity ให้กรอก 0 แล้วเพิ่มคู่ที่ cavity อื่นแทน
         // ลำดับจุดอ้างอิง DatabaseScripts/20260826_fix_shin005_01_regular_points.sql
         // มี M-Code เดียวที่วัดแบบนี้ จึงผูกไว้ตรงนี้แทนการเพิ่มคอลัมน์ใน master
         private const string SplitPieceMCode = "SHIN005-01";
-        private const int SplitPieceQtyPerCavity = 2;
+        private const int SplitPiecesPerSet = 2;
         private const int SplitPieceFirstPieceLastPoint = 9;
 
         private bool IsSplitPieceMCode()
@@ -1080,7 +1082,40 @@ namespace RawMat.ViewsMaterial.RegularCheck
             return string.Equals(propQA.M_CODE?.Trim(), SplitPieceMCode, StringComparison.OrdinalIgnoreCase);
         }
 
-        // pieceNo = ชิ้นที่เท่าไรของ cavity นั้น นับจาก 1
+        // เลขชิ้น (SAMPLE) ของ SHIN005-01 นับตามลำดับที่หยิบชิ้นงาน : ชิ้นผ่าแนวตั้งของทุกคู่ได้เลขก่อน แล้วต่อด้วยชิ้นผ่าแนวนอน
+        //   ครบทุก cavity  E=2 F=2 G=2 H=2  →  ตั้ง E F G H = 1-4 , นอน E F G H = 5-8
+        //   มาไม่ครบ       E=4 F=0 G=4 H=0  →  ตั้ง E G E G = 1-4 , นอน E G E G = 5-8
+        // key = (ลำดับ cavity ในตาราง, ชิ้นที่เท่าไรของ cavity นั้น นับจาก 0)
+        private Dictionary<(int cavityIndex, int pieceIndex), int> BuildSplitPieceSampleNos(DataGridView dtgCavity)
+        {
+            List<int> qtys = dtgCavity.Rows.Cast<DataGridViewRow>()
+                .Where(r => !r.IsNewRow)
+                .Select(r => Convert.ToInt32(r.Cells["SAMPLING_QTY"].Value))
+                .ToList();
+
+            var sampleNos = new Dictionary<(int cavityIndex, int pieceIndex), int>();
+            int maxPairs = qtys.Count == 0 ? 0 : (qtys.Max() + SplitPiecesPerSet - 1) / SplitPiecesPerSet;
+            int nextNo = 1;
+
+            for (int pieceInPair = 0; pieceInPair < SplitPiecesPerSet; pieceInPair++)
+            {
+                for (int pair = 0; pair < maxPairs; pair++)
+                {
+                    for (int cavity = 0; cavity < qtys.Count; cavity++)
+                    {
+                        int pieceIndex = (pair * SplitPiecesPerSet) + pieceInPair;
+                        if (pieceIndex < qtys[cavity])
+                        {
+                            sampleNos[(cavity, pieceIndex)] = nextNo++;
+                        }
+                    }
+                }
+            }
+
+            return sampleNos;
+        }
+
+        // pieceNo = ชิ้นที่ 1 (ผ่าแนวตั้ง) หรือ 2 (ผ่าแนวนอน) ของคู่
         private bool IsPointMeasuredOnPiece(DataRow measureRow, int pieceNo)
         {
             if (!IsSplitPieceMCode())
@@ -1243,7 +1278,10 @@ namespace RawMat.ViewsMaterial.RegularCheck
             else
             {
                 int cavityIndex = 0;
-                int cavityCount = dtgCavity.Rows.Cast<DataGridViewRow>().Count(r => !r.IsNewRow);
+
+                // SHIN005-01 ใช้เลขชิ้นตามลำดับที่หยิบ (ดู BuildSplitPieceSampleNos)
+                // M-Code อื่นนับครบทีละ cavity : E E F F ... = 1 2 3 4 ...
+                var splitSampleNos = IsSplitPieceMCode() ? BuildSplitPieceSampleNos(dtgCavity) : null;
 
                 foreach (DataGridViewRow row in dtgCavity.Rows)
                 {
@@ -1254,15 +1292,13 @@ namespace RawMat.ViewsMaterial.RegularCheck
 
                     for (int i = 0; i < qty; i++)
                     {
-                        // SHIN005-01 นับตามลำดับที่หยิบชิ้นงาน : รอบแรก E F G H = 1-4 (ผ่าแนวตั้ง) รอบสอง = 5-8 (ผ่าแนวนอน)
-                        // M-Code อื่นนับครบทีละ cavity : E E F F ... = 1 2 3 4 ...
-                        int qtySampNo = IsSplitPieceMCode()
-                            ? (i * cavityCount) + cavityIndex + 1
+                        int qtySampNo = splitSampleNos != null
+                            ? splitSampleNos[(cavityIndex, i)]
                             : qtySampCounter++;
 
                         foreach (DataRow measureRow in propQA.dtRegEq.Rows)
                         {
-                            if (!IsPointMeasuredOnPiece(measureRow, i + 1))
+                            if (!IsPointMeasuredOnPiece(measureRow, (i % SplitPiecesPerSet) + 1))
                             {
                                 continue;
                             }

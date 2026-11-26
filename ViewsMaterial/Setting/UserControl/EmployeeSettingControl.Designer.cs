@@ -28,9 +28,9 @@
         /// </summary>
         private void InitializeComponent()
         {
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle1 = new System.Windows.Forms.DataGridViewCellStyle();
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle2 = new System.Windows.Forms.DataGridViewCellStyle();
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle3 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle4 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle5 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle6 = new System.Windows.Forms.DataGridViewCellStyle();
             this.panel1 = new System.Windows.Forms.Panel();
             this.label1 = new System.Windows.Forms.Label();
             this.panel2 = new System.Windows.Forms.Panel();
@@ -41,6 +41,7 @@
             this.txtMCodeSearch = new Bunifu.Framework.UI.BunifuMaterialTextbox();
             this.panel3 = new System.Windows.Forms.Panel();
             this.dtgEmployeeSetting = new Bunifu.Framework.UI.BunifuCustomDataGrid();
+            this.btnExportEmployee = new Bunifu.Framework.UI.BunifuFlatButton();
             this.panel1.SuspendLayout();
             this.panel2.SuspendLayout();
             this.panel3.SuspendLayout();
@@ -72,6 +73,7 @@
             // panel2
             // 
             this.panel2.BackColor = System.Drawing.Color.White;
+            this.panel2.Controls.Add(this.btnExportEmployee);
             this.panel2.Controls.Add(this.btnAddNewEmployee);
             this.panel2.Controls.Add(this.btnClear);
             this.panel2.Controls.Add(this.btnSearch);
@@ -82,11 +84,12 @@
             this.panel2.Name = "panel2";
             this.panel2.Size = new System.Drawing.Size(1066, 84);
             this.panel2.TabIndex = 4;
+            this.panel2.Paint += new System.Windows.Forms.PaintEventHandler(this.panel2_Paint);
             // 
             // btnAddNewEmployee
             // 
             this.btnAddNewEmployee.Activecolor = System.Drawing.Color.FromArgb(((int)(((byte)(46)))), ((int)(((byte)(139)))), ((int)(((byte)(87)))));
-            this.btnAddNewEmployee.BackColor = System.Drawing.Color.Pink;
+            this.btnAddNewEmployee.BackColor = System.Drawing.Color.Red;
             this.btnAddNewEmployee.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.btnAddNewEmployee.BorderRadius = 0;
             this.btnAddNewEmployee.ButtonText = "+ Add New Employee";
@@ -105,7 +108,7 @@
             this.btnAddNewEmployee.IsTab = false;
             this.btnAddNewEmployee.Location = new System.Drawing.Point(857, 11);
             this.btnAddNewEmployee.Name = "btnAddNewEmployee";
-            this.btnAddNewEmployee.Normalcolor = System.Drawing.Color.Pink;
+            this.btnAddNewEmployee.Normalcolor = System.Drawing.Color.Red;
             this.btnAddNewEmployee.OnHovercolor = System.Drawing.Color.Pink;
             this.btnAddNewEmployee.OnHoverTextColor = System.Drawing.Color.Red;
             this.btnAddNewEmployee.selected = false;
@@ -224,19 +227,19 @@
             // 
             // dtgEmployeeSetting
             // 
-            dataGridViewCellStyle1.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(224)))), ((int)(((byte)(224)))), ((int)(((byte)(224)))));
-            this.dtgEmployeeSetting.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle1;
+            dataGridViewCellStyle4.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(224)))), ((int)(((byte)(224)))), ((int)(((byte)(224)))));
+            this.dtgEmployeeSetting.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle4;
             this.dtgEmployeeSetting.BackgroundColor = System.Drawing.Color.Gainsboro;
             this.dtgEmployeeSetting.BorderStyle = System.Windows.Forms.BorderStyle.None;
             this.dtgEmployeeSetting.ColumnHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.None;
-            dataGridViewCellStyle2.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle2.BackColor = System.Drawing.Color.SeaGreen;
-            dataGridViewCellStyle2.Font = new System.Drawing.Font("Century Gothic", 13.8F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            dataGridViewCellStyle2.ForeColor = System.Drawing.Color.SeaGreen;
-            dataGridViewCellStyle2.SelectionBackColor = System.Drawing.SystemColors.Highlight;
-            dataGridViewCellStyle2.SelectionForeColor = System.Drawing.SystemColors.HighlightText;
-            dataGridViewCellStyle2.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
-            this.dtgEmployeeSetting.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle2;
+            dataGridViewCellStyle5.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle5.BackColor = System.Drawing.Color.SeaGreen;
+            dataGridViewCellStyle5.Font = new System.Drawing.Font("Century Gothic", 13.8F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            dataGridViewCellStyle5.ForeColor = System.Drawing.Color.SeaGreen;
+            dataGridViewCellStyle5.SelectionBackColor = System.Drawing.SystemColors.Highlight;
+            dataGridViewCellStyle5.SelectionForeColor = System.Drawing.SystemColors.HighlightText;
+            dataGridViewCellStyle5.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
+            this.dtgEmployeeSetting.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle5;
             this.dtgEmployeeSetting.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             this.dtgEmployeeSetting.DoubleBuffered = true;
             this.dtgEmployeeSetting.EnableHeadersVisualStyles = false;
@@ -246,18 +249,52 @@
             this.dtgEmployeeSetting.Margin = new System.Windows.Forms.Padding(2);
             this.dtgEmployeeSetting.Name = "dtgEmployeeSetting";
             this.dtgEmployeeSetting.RowHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.None;
-            dataGridViewCellStyle3.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle3.BackColor = System.Drawing.SystemColors.Control;
-            dataGridViewCellStyle3.Font = new System.Drawing.Font("Microsoft YaHei", 10.8F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            dataGridViewCellStyle3.ForeColor = System.Drawing.SystemColors.WindowText;
-            dataGridViewCellStyle3.SelectionBackColor = System.Drawing.SystemColors.Highlight;
-            dataGridViewCellStyle3.SelectionForeColor = System.Drawing.SystemColors.HighlightText;
-            dataGridViewCellStyle3.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
-            this.dtgEmployeeSetting.RowHeadersDefaultCellStyle = dataGridViewCellStyle3;
+            dataGridViewCellStyle6.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle6.BackColor = System.Drawing.SystemColors.Control;
+            dataGridViewCellStyle6.Font = new System.Drawing.Font("Microsoft YaHei", 10.8F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            dataGridViewCellStyle6.ForeColor = System.Drawing.SystemColors.WindowText;
+            dataGridViewCellStyle6.SelectionBackColor = System.Drawing.SystemColors.Highlight;
+            dataGridViewCellStyle6.SelectionForeColor = System.Drawing.SystemColors.HighlightText;
+            dataGridViewCellStyle6.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
+            this.dtgEmployeeSetting.RowHeadersDefaultCellStyle = dataGridViewCellStyle6;
             this.dtgEmployeeSetting.RowHeadersVisible = false;
             this.dtgEmployeeSetting.RowTemplate.Height = 24;
             this.dtgEmployeeSetting.Size = new System.Drawing.Size(1046, 570);
             this.dtgEmployeeSetting.TabIndex = 0;
+            // 
+            // btnExportEmployee
+            // 
+            this.btnExportEmployee.Activecolor = System.Drawing.Color.FromArgb(((int)(((byte)(46)))), ((int)(((byte)(139)))), ((int)(((byte)(87)))));
+            this.btnExportEmployee.BackColor = System.Drawing.Color.Green;
+            this.btnExportEmployee.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
+            this.btnExportEmployee.BorderRadius = 0;
+            this.btnExportEmployee.ButtonText = "Export";
+            this.btnExportEmployee.DisabledColor = System.Drawing.Color.Gray;
+            this.btnExportEmployee.Iconcolor = System.Drawing.Color.Transparent;
+            this.btnExportEmployee.Iconimage = null;
+            this.btnExportEmployee.Iconimage_right = null;
+            this.btnExportEmployee.Iconimage_right_Selected = null;
+            this.btnExportEmployee.Iconimage_Selected = null;
+            this.btnExportEmployee.IconMarginLeft = 0;
+            this.btnExportEmployee.IconMarginRight = 0;
+            this.btnExportEmployee.IconRightVisible = true;
+            this.btnExportEmployee.IconRightZoom = 0D;
+            this.btnExportEmployee.IconVisible = true;
+            this.btnExportEmployee.IconZoom = 90D;
+            this.btnExportEmployee.IsTab = false;
+            this.btnExportEmployee.Location = new System.Drawing.Point(966, 44);
+            this.btnExportEmployee.Name = "btnExportEmployee";
+            this.btnExportEmployee.Normalcolor = System.Drawing.Color.Green;
+            this.btnExportEmployee.OnHovercolor = System.Drawing.Color.Lime;
+            this.btnExportEmployee.OnHoverTextColor = System.Drawing.Color.Green;
+            this.btnExportEmployee.selected = false;
+            this.btnExportEmployee.Size = new System.Drawing.Size(90, 27);
+            this.btnExportEmployee.TabIndex = 5;
+            this.btnExportEmployee.Text = "Export";
+            this.btnExportEmployee.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.btnExportEmployee.Textcolor = System.Drawing.Color.White;
+            this.btnExportEmployee.TextFont = new System.Drawing.Font("Microsoft YaHei", 12F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnExportEmployee.Click += new System.EventHandler(this.btnExportSetting_Click);
             // 
             // EmployeeSettingControl
             // 
@@ -290,5 +327,6 @@
         private Bunifu.Framework.UI.BunifuMaterialTextbox txtMCodeSearch;
         private System.Windows.Forms.Panel panel3;
         private Bunifu.Framework.UI.BunifuCustomDataGrid dtgEmployeeSetting;
+        private Bunifu.Framework.UI.BunifuFlatButton btnExportEmployee;
     }
 }

@@ -17,9 +17,9 @@
 
         private void InitializeComponent()
         {
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle1 = new System.Windows.Forms.DataGridViewCellStyle();
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle2 = new System.Windows.Forms.DataGridViewCellStyle();
-            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle3 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle4 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle5 = new System.Windows.Forms.DataGridViewCellStyle();
+            System.Windows.Forms.DataGridViewCellStyle dataGridViewCellStyle6 = new System.Windows.Forms.DataGridViewCellStyle();
             this.panel1 = new System.Windows.Forms.Panel();
             this.label1 = new System.Windows.Forms.Label();
             this.panel2 = new System.Windows.Forms.Panel();
@@ -32,6 +32,7 @@
             this.txtMCodeSearch = new Bunifu.Framework.UI.BunifuMaterialTextbox();
             this.panel3 = new System.Windows.Forms.Panel();
             this.dtgInspectionSetting = new Bunifu.Framework.UI.BunifuCustomDataGrid();
+            this.btnExportInspection = new Bunifu.Framework.UI.BunifuFlatButton();
             this.panel1.SuspendLayout();
             this.panel2.SuspendLayout();
             this.panel3.SuspendLayout();
@@ -63,6 +64,7 @@
             // panel2
             // 
             this.panel2.BackColor = System.Drawing.Color.White;
+            this.panel2.Controls.Add(this.btnExportInspection);
             this.panel2.Controls.Add(this.label3);
             this.panel2.Controls.Add(this.cboStatus);
             this.panel2.Controls.Add(this.btnAddNew);
@@ -102,7 +104,7 @@
             // btnAddNew
             // 
             this.btnAddNew.Activecolor = System.Drawing.Color.FromArgb(((int)(((byte)(46)))), ((int)(((byte)(139)))), ((int)(((byte)(87)))));
-            this.btnAddNew.BackColor = System.Drawing.Color.Pink;
+            this.btnAddNew.BackColor = System.Drawing.Color.Red;
             this.btnAddNew.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
             this.btnAddNew.BorderRadius = 0;
             this.btnAddNew.ButtonText = "+ Add New M-Code";
@@ -121,7 +123,7 @@
             this.btnAddNew.IsTab = false;
             this.btnAddNew.Location = new System.Drawing.Point(857, 11);
             this.btnAddNew.Name = "btnAddNew";
-            this.btnAddNew.Normalcolor = System.Drawing.Color.Pink;
+            this.btnAddNew.Normalcolor = System.Drawing.Color.Red;
             this.btnAddNew.OnHovercolor = System.Drawing.Color.Pink;
             this.btnAddNew.OnHoverTextColor = System.Drawing.Color.Red;
             this.btnAddNew.selected = false;
@@ -243,19 +245,19 @@
             // 
             // dtgInspectionSetting
             // 
-            dataGridViewCellStyle1.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(224)))), ((int)(((byte)(224)))), ((int)(((byte)(224)))));
-            this.dtgInspectionSetting.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle1;
+            dataGridViewCellStyle4.BackColor = System.Drawing.Color.FromArgb(((int)(((byte)(224)))), ((int)(((byte)(224)))), ((int)(((byte)(224)))));
+            this.dtgInspectionSetting.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle4;
             this.dtgInspectionSetting.BackgroundColor = System.Drawing.Color.Gainsboro;
             this.dtgInspectionSetting.BorderStyle = System.Windows.Forms.BorderStyle.None;
             this.dtgInspectionSetting.ColumnHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.None;
-            dataGridViewCellStyle2.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle2.BackColor = System.Drawing.Color.SeaGreen;
-            dataGridViewCellStyle2.Font = new System.Drawing.Font("Century Gothic", 13.8F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            dataGridViewCellStyle2.ForeColor = System.Drawing.Color.SeaGreen;
-            dataGridViewCellStyle2.SelectionBackColor = System.Drawing.SystemColors.Highlight;
-            dataGridViewCellStyle2.SelectionForeColor = System.Drawing.SystemColors.HighlightText;
-            dataGridViewCellStyle2.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
-            this.dtgInspectionSetting.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle2;
+            dataGridViewCellStyle5.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle5.BackColor = System.Drawing.Color.SeaGreen;
+            dataGridViewCellStyle5.Font = new System.Drawing.Font("Century Gothic", 13.8F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            dataGridViewCellStyle5.ForeColor = System.Drawing.Color.SeaGreen;
+            dataGridViewCellStyle5.SelectionBackColor = System.Drawing.SystemColors.Highlight;
+            dataGridViewCellStyle5.SelectionForeColor = System.Drawing.SystemColors.HighlightText;
+            dataGridViewCellStyle5.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
+            this.dtgInspectionSetting.ColumnHeadersDefaultCellStyle = dataGridViewCellStyle5;
             this.dtgInspectionSetting.ColumnHeadersHeightSizeMode = System.Windows.Forms.DataGridViewColumnHeadersHeightSizeMode.AutoSize;
             this.dtgInspectionSetting.DoubleBuffered = true;
             this.dtgInspectionSetting.EnableHeadersVisualStyles = false;
@@ -265,19 +267,53 @@
             this.dtgInspectionSetting.Margin = new System.Windows.Forms.Padding(2);
             this.dtgInspectionSetting.Name = "dtgInspectionSetting";
             this.dtgInspectionSetting.RowHeadersBorderStyle = System.Windows.Forms.DataGridViewHeaderBorderStyle.None;
-            dataGridViewCellStyle3.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
-            dataGridViewCellStyle3.BackColor = System.Drawing.SystemColors.Control;
-            dataGridViewCellStyle3.Font = new System.Drawing.Font("Microsoft YaHei", 10.8F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            dataGridViewCellStyle3.ForeColor = System.Drawing.SystemColors.WindowText;
-            dataGridViewCellStyle3.SelectionBackColor = System.Drawing.SystemColors.Highlight;
-            dataGridViewCellStyle3.SelectionForeColor = System.Drawing.SystemColors.HighlightText;
-            dataGridViewCellStyle3.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
-            this.dtgInspectionSetting.RowHeadersDefaultCellStyle = dataGridViewCellStyle3;
+            dataGridViewCellStyle6.Alignment = System.Windows.Forms.DataGridViewContentAlignment.MiddleLeft;
+            dataGridViewCellStyle6.BackColor = System.Drawing.SystemColors.Control;
+            dataGridViewCellStyle6.Font = new System.Drawing.Font("Microsoft YaHei", 10.8F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            dataGridViewCellStyle6.ForeColor = System.Drawing.SystemColors.WindowText;
+            dataGridViewCellStyle6.SelectionBackColor = System.Drawing.SystemColors.Highlight;
+            dataGridViewCellStyle6.SelectionForeColor = System.Drawing.SystemColors.HighlightText;
+            dataGridViewCellStyle6.WrapMode = System.Windows.Forms.DataGridViewTriState.True;
+            this.dtgInspectionSetting.RowHeadersDefaultCellStyle = dataGridViewCellStyle6;
             this.dtgInspectionSetting.RowHeadersVisible = false;
             this.dtgInspectionSetting.RowTemplate.Height = 24;
             this.dtgInspectionSetting.Size = new System.Drawing.Size(1046, 581);
             this.dtgInspectionSetting.TabIndex = 0;
             this.dtgInspectionSetting.CellContentClick += new System.Windows.Forms.DataGridViewCellEventHandler(this.dtgInspectionSetting_CellContentClick);
+            // 
+            // btnExportInspection
+            // 
+            this.btnExportInspection.Activecolor = System.Drawing.Color.FromArgb(((int)(((byte)(46)))), ((int)(((byte)(139)))), ((int)(((byte)(87)))));
+            this.btnExportInspection.BackColor = System.Drawing.Color.Green;
+            this.btnExportInspection.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
+            this.btnExportInspection.BorderRadius = 0;
+            this.btnExportInspection.ButtonText = "Export";
+            this.btnExportInspection.DisabledColor = System.Drawing.Color.Gray;
+            this.btnExportInspection.Iconcolor = System.Drawing.Color.Transparent;
+            this.btnExportInspection.Iconimage = null;
+            this.btnExportInspection.Iconimage_right = null;
+            this.btnExportInspection.Iconimage_right_Selected = null;
+            this.btnExportInspection.Iconimage_Selected = null;
+            this.btnExportInspection.IconMarginLeft = 0;
+            this.btnExportInspection.IconMarginRight = 0;
+            this.btnExportInspection.IconRightVisible = true;
+            this.btnExportInspection.IconRightZoom = 0D;
+            this.btnExportInspection.IconVisible = true;
+            this.btnExportInspection.IconZoom = 90D;
+            this.btnExportInspection.IsTab = false;
+            this.btnExportInspection.Location = new System.Drawing.Point(967, 44);
+            this.btnExportInspection.Name = "btnExportInspection";
+            this.btnExportInspection.Normalcolor = System.Drawing.Color.Green;
+            this.btnExportInspection.OnHovercolor = System.Drawing.Color.Lime;
+            this.btnExportInspection.OnHoverTextColor = System.Drawing.Color.Green;
+            this.btnExportInspection.selected = false;
+            this.btnExportInspection.Size = new System.Drawing.Size(90, 27);
+            this.btnExportInspection.TabIndex = 7;
+            this.btnExportInspection.Text = "Export";
+            this.btnExportInspection.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.btnExportInspection.Textcolor = System.Drawing.Color.White;
+            this.btnExportInspection.TextFont = new System.Drawing.Font("Microsoft YaHei", 12F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnExportInspection.Click += new System.EventHandler(this.btnExportInspection_Click);
             // 
             // InspectionSettingControl
             // 
@@ -313,5 +349,6 @@
         private Bunifu.Framework.UI.BunifuMaterialTextbox txtMCodeSearch;
         private System.Windows.Forms.Panel panel3;
         private Bunifu.Framework.UI.BunifuCustomDataGrid dtgInspectionSetting;
+        private Bunifu.Framework.UI.BunifuFlatButton btnExportInspection;
     }
 }

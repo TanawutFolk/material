@@ -1,5 +1,6 @@
 using RawMat.Controllers;
 using RawMat.Property;
+using RawMat.Utilities;
 using RawMat.ViewsMaterial.Setting.form;
 using System;
 using System.Data;
@@ -292,6 +293,17 @@ namespace RawMat.ViewsMaterial.Setting
             return value == null || value == DBNull.Value
                 ? string.Empty
                 : Convert.ToString(value).Trim();
+        }
+
+        private void panel2_Paint(object sender, PaintEventArgs e)
+        {
+
+
+        }
+
+        private void btnExportSetting_Click(object sender, EventArgs e)
+        {
+            GridExcelExporter.Export(dtgEmployeeSetting, "Employee Setting", this);
         }
     }
 }
