@@ -36,6 +36,9 @@ namespace RawMat.ViewsMaterial.ReceiveWH
         private static readonly Color ColorJudgeOk = Color.FromArgb(0, 176, 80);
         private static readonly Color ColorJudgeNg = Color.FromArgb(255, 0, 0);
 
+        // แถวผลรายชิ้นของ Dimension ในฟอร์มของ QA
+        private static readonly Color ColorJudgeRow = Color.FromArgb(204, 255, 255);
+
         private const int XlCenter = -4108;
         private const int XlLeft = -4131;
         private const int XlRight = -4152;
@@ -121,11 +124,55 @@ namespace RawMat.ViewsMaterial.ReceiveWH
             row = RenderFunction(content, row);
             row = RenderDimension(content, row);
             row = RenderAppearance(content, row);
-            row = RenderFinalJudgement(row);
+            row = RenderFinalJudgement(content, row);
             row = RenderReferArea(content, row);
             row = RenderPendingDetail(content, row);
 
             SetOuterBorder($"B{FirstFormRow}:{LastFormColumn(content)}{row - 1}", ColorBlue, XlMedium);
+            ApplyPageSetup(sheet, LastFormColumn(content), row - 1);
+        }
+
+        // A4 แนวตั้ง (pt)
+        private const double A4WidthPoints = 595.3;
+        private const double A4HeightPoints = 841.9;
+
+        // ยาวเกิน 1 หน้าไม่ถึงเท่านี้ ย่อให้จบหน้าเดียว (ฟอร์มปกติเกินมาแค่ไม่กี่แถว) เกินกว่านี้ปล่อยต่อหน้าจริง ตัวหนังสือจะได้ไม่เล็กจนอ่านไม่ออก
+        private const double FitOnePageTallLimit = 1.3;
+
+        // พิมพ์ A4 แนวตั้งพอดี 1 หน้ากว้างเหมือนฟอร์มที่ QA ทำมือ ไม่งั้นฝั่งขวา (Report No. / Pending) จะหลุดไปอีกหน้า
+        // ความยาว : ฟอร์มปกติย่อให้จบหน้าเดียว ส่วนใบที่ยาวจริง (Appearance หลายรอบ , Dimension แบบ All) ต่อหน้าตามจริง
+        private static void ApplyPageSetup(Excel.Worksheet sheet, string lastColumn, int lastRow)
+        {
+            Excel.PageSetup setup = null;
+            Excel.Range form = null;
+
+            try
+            {
+                setup = sheet.PageSetup;
+                setup.PrintArea = $"$B${FirstFormRow}:${lastColumn}${lastRow}";
+                setup.Orientation = Excel.XlPageOrientation.xlPortrait;
+                setup.PaperSize = Excel.XlPaperSize.xlPaperA4;
+                setup.Zoom = false;
+                setup.FitToPagesWide = 1;
+                setup.CenterHorizontally = true;
+
+                form = sheet.Range[$"B{FirstFormRow}:{lastColumn}{lastRow}"];
+                double printableWidth = A4WidthPoints - setup.LeftMargin - setup.RightMargin;
+                double printableHeight = A4HeightPoints - setup.TopMargin - setup.BottomMargin;
+                double scale = Math.Min(1.0, printableWidth / Convert.ToDouble(form.Width));
+                double pagesTall = Convert.ToDouble(form.Height) * scale / printableHeight;
+
+                setup.FitToPagesTall = pagesTall <= FitOnePageTallLimit ? (object)1 : false;
+            }
+            catch (COMException)
+            {
+                // เครื่องที่ไม่มี printer ตั้งค่าหน้ากระดาษไม่ได้ ไฟล์ยังใช้ได้ ปล่อยค่าเดิมไป
+            }
+            finally
+            {
+                ReleaseCom(form);
+                ReleaseCom(setup);
+            }
         }
 
         // ความกว้าง : A ขอบซ้าย , B..J = 2.86 , K = 4.57 , L..P = 2.86 , Q เป็นต้นไป = 2.71
@@ -319,13 +366,18 @@ namespace RawMat.ViewsMaterial.ReceiveWH
             SetRowHeight(firstRow, 12.8);
             SetRowHeight(lastRow, 12.8);
 
-            SetBlock($"B{firstRow}:D{firstRow}", "Regular", fill, ColorBlue, 9, false, false, XlCenter, XlCenter, false, true, true);
-            SetBlock($"B{lastRow}:D{lastRow}", "Inspection", fill, ColorBlue, 9);
-            SetBlock($"E{firstRow}:P{lastRow}", string.Empty, fill, ColorBlue, 9, false, false, XlLeft, XlTop);
+            // Scrap Q'ty ไม่มีที่เก็บใน DB เว้นไว้ให้ผู้ตรวจเขียนเองเหมือนฟอร์มกระดาษ
+            string criteria = content.RegularEnabled ? Value(content.CriteriaReferenceText) : string.Empty;
+
+            // ป้ายซ้ายเป็นช่องเดียวคร่อม 2 แถวเหมือนฟอร์มของ QA
+            SetBlock($"B{firstRow}:D{lastRow}", "Regular\nInspection", fill, LabelColor(content.RegularEnabled), 9, false, false, XlCenter, XlCenter, false, true, true);
+            SetBlock($"E{firstRow}:P{lastRow}", criteria, fill, ColorBlue, 9, false, false, XlLeft, XlTop, false, true, true);
             SetBlock($"Q{firstRow}:T{firstRow}", "Regular check", fill, ColorBlue, 9, false, false, XlLeft);
-            SetBlock($"U{firstRow}:AE{firstRow}", string.Empty, fill, ColorBlue, 9, false, false, XlLeft);
+            SetBlock($"U{firstRow}:AE{firstRow}", Value(content.RegularStatusText), fill, ColorBlue, 9, false, false, XlLeft);
             SetBlock($"Q{lastRow}:T{lastRow}", "Scrap Q'ty :", fill, ColorBlue, 9, false, false, XlLeft);
             SetBlock($"U{lastRow}:AE{lastRow}", string.Empty, fill, ColorBlue, 9, false, false, XlLeft);
+
+            StrikeIfDisabled(content.RegularEnabled, $"B{firstRow}:AE{lastRow}");
 
             return lastRow + 1;
         }
@@ -343,15 +395,24 @@ namespace RawMat.ViewsMaterial.ReceiveWH
             int lastRow = row + (groups * 2) - 1;
             int judgementRow = lastRow + 1;
 
-            SetRowHeight(firstRow, 12.8);
+            string label = BlockLabel("Function", content.FunctionEnabled, content.FunctionLevelText);
+            string methodText = content.FunctionEnabled ? Nz(content.FunctionMethodText) : string.Empty;
+
+            // ป้ายซ้ายหลายบรรทัด และวิธีตรวจที่ตัดบรรทัด ต้องมีความสูงพอ ไม่งั้น Excel ตัดข้อความทิ้ง (merge แล้วไม่ยืดเอง)
+            int labelRows = judgementRow - firstRow + 1;
+            int methodRows = lastRow - firstRow + 1;
+            double rowHeight = Math.Max(15, Math.Max(
+                TextHeight(label, 30, 10.5) / labelRows,
+                TextHeight(methodText, 34, 10.5) / methodRows));
+
+            SetRowHeight(firstRow, Math.Max(12.8, rowHeight));
             for (int r = firstRow + 1; r <= judgementRow; r++)
             {
-                SetRowHeight(r, 15);
+                SetRowHeight(r, rowHeight);
             }
 
-            SetBlock($"B{firstRow}:D{firstRow}", "Function", fill, ColorBlack, 9);
-            SetBlock($"B{firstRow + 1}:D{judgementRow}", "Inspection Level", fill, ColorBlack, 9, false, false, XlCenter, XlCenter, false, true, true);
-            SetBlock($"E{firstRow}:M{lastRow}", Nz(content.FunctionMethodText), fill, ColorBlue, 9, false, false, XlLeft, XlTop);
+            SetBlock($"B{firstRow}:D{judgementRow}", label, fill, LabelColor(content.FunctionEnabled), 8, false, false, XlCenter, XlCenter, false, true, true);
+            SetBlock($"E{firstRow}:M{lastRow}", methodText, fill, ColorBlack, 8, false, false, XlLeft, XlCenter, false, true, true);
             SetBlock($"N{firstRow}:P{lastRow}", Nz(content.FunctionEquipmentText), fill, ColorBlack, 8, false, false, XlCenter, XlCenter, false, true, true);
 
             for (int group = 0; group < groups; group++)
@@ -368,6 +429,8 @@ namespace RawMat.ViewsMaterial.ReceiveWH
 
             SetBlock($"E{judgementRow}:P{judgementRow}", "Function Judgement", fill, ColorBlack, 9);
             SetBlock($"Q{judgementRow}:AE{judgementRow}", JudgementText(content.FunctionJudge), fill, ColorBlack, 9);
+
+            StrikeIfDisabled(content.FunctionEnabled, $"B{firstRow}:AE{judgementRow}");
 
             return judgementRow + 1;
         }
@@ -390,13 +453,13 @@ namespace RawMat.ViewsMaterial.ReceiveWH
             int slotCount = slots.GetLength(0);
             bool hasPoints = content.DimensionPoints.Count > 0;
 
+            // ป้ายซ้าย "Dimension Inspection Level ..." เป็นช่องเดียวคร่อมทั้งบล็อก วาดตอนท้ายเมื่อรู้แถวสุดท้าย
+            int topRow = row;
+
             SetRowHeight(row, 15.8);
-            SetBlock($"B{row}:D{row}", "Dimension", fill, ColorBlack, 10);
             SetBlock($"E{row}:P{row}", Nz(content.DimensionEquipmentText), fill, ColorBlack, 9, false, false, XlLeft);
             SetBlock($"Q{row}:AE{row}", string.Empty, fill);
             row++;
-
-            int bodyFirstRow = row;
 
             for (int group = 0; group < groups; group++)
             {
@@ -411,29 +474,17 @@ namespace RawMat.ViewsMaterial.ReceiveWH
 
                 if (hasPoints)
                 {
-                    // มี master จุดวัด : แตกเป็นชื่อจุด / เกณฑ์ / คำอธิบาย ทีละแถว
-                    bool wideCavity = content.Template == B08Template.WideCavity;
-
-                    SetBlock($"E{headerRow}:M{headerRow}", string.Empty, fill, ColorBlack, 9, false, false, XlCenter);
-                    SetBlock($"N{headerRow}:P{headerRow}", "Method", ColorGreen, ColorBlack, 9);
+                    // มี master จุดวัด : แถวละจุด = หมายเลขวงกลม (E:F) + เกณฑ์ช่องยาว (G:M) แบบฟอร์มของ QA
+                    // ฟอร์มของ QA ไม่มีหัว "Method" สีเขียว แถวหัว cavity ฝั่งซ้ายปล่อยว่าง
+                    SetBlock($"E{headerRow}:P{headerRow}", string.Empty, fill, ColorBlack, 9);
 
                     for (int point = 0; point < pointRows; point++)
                     {
                         int pointRow = firstPointRow + point;
                         B08DimensionPoint master = ItemAt(content.DimensionPoints, point);
 
-                        if (wideCavity)
-                        {
-                            // แบบขยายข้าง : ช่องซ้ายแคบลงเหลือ E:F แล้วยกเกณฑ์ไปกิน G:M
-                            SetBlock($"E{pointRow}:F{pointRow}", Nz(master?.PointName), fill, ColorBlack, 9);
-                            SetBlock($"G{pointRow}:M{pointRow}", Nz(master?.Criteria), fill, ColorBlack, 9);
-                        }
-                        else
-                        {
-                            SetBlock($"E{pointRow}", Nz(master?.PointName), fill, ColorBlack, 9, false, false, XlCenter);
-                            SetBlock($"F{pointRow}:H{pointRow}", Nz(master?.Criteria), fill, ColorBlack, 9, false, false, XlCenter);
-                            SetBlock($"I{pointRow}:M{pointRow}", string.Empty, fill, ColorBlue, 9, false, false, XlLeft);
-                        }
+                        SetBlock($"E{pointRow}:F{pointRow}", PointLabel(master?.PointName), fill, ColorBlack, 9);
+                        SetBlock($"G{pointRow}:M{pointRow}", Nz(master?.Criteria), fill, ColorBlack, 9, false, false, XlLeft);
                     }
 
                     RenderEquipmentRuns(content.DimensionPoints, firstPointRow, pointRows, fill);
@@ -458,7 +509,8 @@ namespace RawMat.ViewsMaterial.ReceiveWH
                         SetSlot(slots, index, firstPointRow + point, MeasuredValue(sample, master, point), fill);
                     }
 
-                    SetSlot(slots, index, okRow, SlotText(sample?.Judge, "OK . NG"), fill);
+                    // แถวผลรายชิ้นเป็นสีฟ้าอ่อนแบบฟอร์มของ QA (เฉพาะบล็อกที่ตรวจ)
+                    SetSlot(slots, index, okRow, SlotText(sample?.Judge, "OK . NG"), content.DimensionEnabled ? ColorJudgeRow : fill);
                 }
 
                 row = okRow + 1;
@@ -468,12 +520,15 @@ namespace RawMat.ViewsMaterial.ReceiveWH
             SetRowHeight(summaryRow, 15.8);
             SetRowHeight(summaryRow + 1, 15.8);
 
-            SetBlock($"B{bodyFirstRow}:D{summaryRow + 1}", "Inspection Level", fill, ColorBlack, 10, false, false, XlCenter, XlCenter, false, true, true);
+            SetBlock($"B{topRow}:D{summaryRow + 1}", BlockLabel("Dimension", content.DimensionEnabled, content.DimensionLevelText),
+                fill, LabelColor(content.DimensionEnabled), 9, false, false, XlCenter, XlCenter, false, true, true);
 
             SetBlock($"E{summaryRow}:P{summaryRow}", "ผลการวัดที่ได้จากผู้ผลิตต้องผ่านเกณฑ์", fill, ColorBlack, 9);
             SetBlock($"Q{summaryRow}:AE{summaryRow}", "Accept  .  Reject", fill, ColorBlack, 9);
             SetBlock($"E{summaryRow + 1}:P{summaryRow + 1}", "Dimension Judgement", fill, ColorBlack, 9);
             SetBlock($"Q{summaryRow + 1}:AE{summaryRow + 1}", JudgementText(content.DimensionJudge), fill, ColorBlack, 9);
+
+            StrikeIfDisabled(content.DimensionEnabled, $"B{topRow}:AE{summaryRow + 1}");
 
             return summaryRow + 2;
         }
@@ -523,7 +578,7 @@ namespace RawMat.ViewsMaterial.ReceiveWH
                 SetRowHeight(r, 14.25);
             }
 
-            SetBlock($"B{headerRow}:D{judgementRow}", "Dimension Inspection Level All", fill, ColorBlack, 10, false, false, XlCenter, XlCenter, false, true, true);
+            SetBlock($"B{headerRow}:D{judgementRow}", "Dimension\nInspection Level\nAll", fill, LabelColor(content.DimensionEnabled), 10, false, false, XlCenter, XlCenter, false, true, true);
 
             // E ไม่ merge ปล่อยข้อความล้นไปทับ F..I เหมือนต้นฉบับ
             SetBlock($"E{headerRow}", EquipmentSerialLabel(content), fill, ColorBlack, 10, false, false, XlLeft, XlCenter, false, false);
@@ -660,10 +715,15 @@ namespace RawMat.ViewsMaterial.ReceiveWH
                 SetRowHeight(r, 15.8);
             }
 
-            SetBlock($"B{qtyRow}:D{qtyRow}", "Appearance", fill, ColorBlack, 10);
-            SetBlock($"B{headerRow}:D{judgementRow}", "Inspection Level", fill, ColorBlack, 10, false, false, XlCenter, XlCenter, false, true, true);
-            SetBlock($"E{qtyRow}:M{dataLastRow}", Value(content.ReferenceText), fill, ColorBlue, 9, false, false, XlLeft, XlTop);
-            SetBlock($"N{qtyRow}:P{dataLastRow}", string.Empty, fill, ColorBlack, 9, false, false, XlCenter, XlCenter, false, true, true);
+            // ฟอร์มของ QA เขียนเกณฑ์เป็น "อ้างอิงจาก ST-QA-xxx" (ตัวดำ) และวิธีตรวจ "ตาเปล่า" ทุกใบที่ตรวจ Appearance
+            string criteria = content.AppearanceEnabled ? Value(content.CriteriaReferenceText) : string.Empty;
+            string method = content.AppearanceEnabled ? "ตาเปล่า" : string.Empty;
+
+            // ป้ายซ้าย "Appearance Inspection Level ..." เป็นช่องเดียวคร่อมทั้งบล็อก
+            SetBlock($"B{qtyRow}:D{judgementRow}", BlockLabel("Appearance", content.AppearanceEnabled, content.AppearanceLevelText),
+                fill, LabelColor(content.AppearanceEnabled), 9, false, false, XlCenter, XlCenter, false, true, true);
+            SetBlock($"E{qtyRow}:M{dataLastRow}", criteria, fill, ColorBlack, 9, false, false, XlLeft, XlCenter, false, true, true);
+            SetBlock($"N{qtyRow}:P{dataLastRow}", method, fill, ColorBlack, 9, false, false, XlCenter, XlCenter, false, true, true);
             SetBlock($"Q{qtyRow}:AE{qtyRow}", AppearanceQtyText(content), fill, ColorBlack, 10, false, false, XlLeft);
 
             SetBlock($"Q{headerRow}:S{headerRow}", "Date", fill, ColorBlack, 9);
@@ -693,15 +753,18 @@ namespace RawMat.ViewsMaterial.ReceiveWH
             SetBlock($"E{judgementRow}:P{judgementRow}", "Appearance Judgement", fill, ColorBlack, 9);
             SetBlock($"Q{judgementRow}:AE{judgementRow}", "Accept  .  Reject", fill, ColorBlack, 9);
 
+            StrikeIfDisabled(content.AppearanceEnabled, $"B{qtyRow}:AE{judgementRow}");
+
             return judgementRow + 1;
         }
 
         // ---------- R37-R38 ----------
 
-        private static int RenderFinalJudgement(int row)
+        private static int RenderFinalJudgement(B08CheckSheetContent content, int row)
         {
+            // จำนวน OK / Pending / Scrap ยังไม่ได้ตกลงว่าจะนับจากอะไร เว้นช่องไว้ให้เขียนเองเหมือนเดิม
             SetRowHeight(row, 14.2);
-            SetBlock($"B{row}:P{row}", "Final Judgement :", ColorWhite, ColorBlack, 10, false, false, XlLeft);
+            SetBlock($"B{row}:P{row}", $"Final Judgement :  {Fallback(content.FinalJudgementCriteria, "-")}", ColorWhite, ColorBlack, 10, false, false, XlLeft);
             SetBlock($"Q{row}:AE{row}", "OK (        Pcs).      Pending (        Pcs).      Scrap (        Pcs).", ColorWhite, ColorBlack, 10, false, false, XlLeft);
             row++;
 
@@ -724,10 +787,221 @@ namespace RawMat.ViewsMaterial.ReceiveWH
                 SetRowHeight(r, 14.2);
             }
 
-            SetBlock($"B{firstRow}:AE{lastRow}", Fallback(content.ReferenceText, "Refer ST-QA-B30- Vender Inspection Report List"),
-                ColorWhite, ColorBlack, 10);
+            // มีบล็อกที่ต้องใช้รูป (Function / Dimension / Appearance) : วางรูปหรือคำเตือนว่าไม่มีรูป
+            // ไม่มีเลย (เช่นใบที่ตรวจแค่ Packing + Keep data) : คงข้อความ Refer ไว้เหมือนเดิม
+            bool hasPictureInfo = content.Pictures.Count > 0 || content.MissingPictures.Count > 0;
+            string text = hasPictureInfo
+                ? string.Empty
+                : Fallback(content.ReferenceText, "Refer ST-QA-B30- Vender Inspection Report List");
+
+            SetBlock($"B{firstRow}:AE{lastRow}", text, ColorWhite, ColorBlack, 10);
+
+            if (hasPictureInfo)
+            {
+                PlacePictures(content, $"B{firstRow}:AE{lastRow}");
+            }
 
             return lastRow + 1;
+        }
+
+        private const float PicturePadding = 4f;
+        private const float PictureLabelHeight = 13f;
+        private const float WarningLineHeight = 13f;
+
+        // รูป 1 รูปเต็มช่อง , 2 รูปขึ้นไปแบ่ง 2 คอลัมน์ รูปสุดท้ายที่เหลือเดี่ยวกินเต็มแถว
+        // ทุกรูปย่อให้พอดีช่องโดยคงสัดส่วน และมีชื่อบล็อกกำกับด้านบนแบบฟอร์มที่ QA ทำมือ
+        private static void PlacePictures(B08CheckSheetContent content, string address)
+        {
+            Excel.Range area = _sheet.Range[ExpandAddress(address)];
+
+            try
+            {
+                float left = Convert.ToSingle(area.Left) + PicturePadding;
+                float top = Convert.ToSingle(area.Top) + PicturePadding;
+                float width = Convert.ToSingle(area.Width) - (PicturePadding * 2);
+                float height = Convert.ToSingle(area.Height) - (PicturePadding * 2);
+
+                if (content.MissingPictures.Count > 0)
+                {
+                    float warningHeight = (WarningLineHeight * content.MissingPictures.Count) + 4;
+                    AddLabel(string.Join("\n", content.MissingPictures), left, top, width, warningHeight, ColorRed, 9, false);
+                    top += warningHeight;
+                    height -= warningHeight;
+                }
+
+                int count = content.Pictures.Count;
+                if (count == 0 || height <= PictureLabelHeight * 2)
+                {
+                    return;
+                }
+
+                int columns = count == 1 ? 1 : 2;
+                int rows = (int)Math.Ceiling(count / (double)columns);
+                float cellWidth = (width - (PicturePadding * (columns - 1))) / columns;
+                float cellHeight = (height - (PicturePadding * (rows - 1))) / rows;
+
+                for (int index = 0; index < count; index++)
+                {
+                    bool aloneInLastRow = columns == 2 && index == count - 1 && count % 2 == 1;
+                    float slotWidth = aloneInLastRow ? width : cellWidth;
+                    float slotLeft = left + ((index % columns) * (cellWidth + PicturePadding));
+                    float slotTop = top + ((index / columns) * (cellHeight + PicturePadding));
+
+                    B08Picture picture = content.Pictures[index];
+                    AddLabel(picture.Label, slotLeft, slotTop, slotWidth, PictureLabelHeight, ColorBlack, 9, true);
+                    AddPicture(picture.FilePath, slotLeft, slotTop + PictureLabelHeight, slotWidth, cellHeight - PictureLabelHeight);
+                }
+            }
+            finally
+            {
+                ReleaseCom(area);
+            }
+        }
+
+        // วางขนาดจริงก่อนแล้วย่อให้พอดีกรอบโดยคงสัดส่วน (วิธีเดียวกับรูปในรายงาน Regular)
+        private static void AddPicture(string filePath, float left, float top, float width, float height)
+        {
+            Excel.Shape picture = null;
+
+            try
+            {
+                picture = _sheet.Shapes.AddPicture(
+                    filePath,
+                    Microsoft.Office.Core.MsoTriState.msoFalse,
+                    Microsoft.Office.Core.MsoTriState.msoTrue,
+                    left,
+                    top,
+                    -1,
+                    -1);
+
+                picture.LockAspectRatio = Microsoft.Office.Core.MsoTriState.msoTrue;
+                float scale = Math.Min(width / picture.Width, height / picture.Height);
+                picture.Width = picture.Width * scale;
+                picture.Left = left + ((width - picture.Width) / 2);
+                picture.Top = top + ((height - picture.Height) / 2);
+            }
+            catch (Exception ex)
+            {
+                AddLabel($"เปิดรูปไม่ได้ : {Path.GetFileName(filePath)} ({ex.Message})", left, top, width, WarningLineHeight * 2, ColorRed, 9, false);
+            }
+            finally
+            {
+                ReleaseCom(picture);
+            }
+        }
+
+        private static void AddLabel(string text, float left, float top, float width, float height, Color color, double fontSize, bool underline)
+        {
+            const int XlUnderlineStyleSingle = 2;
+            const int XlUnderlineStyleNone = -4142;
+
+            Excel.Shape box = null;
+            Excel.Characters characters = null;
+
+            try
+            {
+                box = _sheet.Shapes.AddTextbox(Microsoft.Office.Core.MsoTextOrientation.msoTextOrientationHorizontal, left, top, width, height);
+                box.Fill.Visible = Microsoft.Office.Core.MsoTriState.msoFalse;
+                box.Line.Visible = Microsoft.Office.Core.MsoTriState.msoFalse;
+                box.TextFrame.MarginLeft = 0;
+                box.TextFrame.MarginRight = 0;
+                box.TextFrame.MarginTop = 0;
+                box.TextFrame.MarginBottom = 0;
+
+                characters = box.TextFrame.Characters(Type.Missing, Type.Missing);
+                characters.Text = text ?? string.Empty;
+                characters.Font.Name = FontName;
+                characters.Font.Size = fontSize;
+                characters.Font.Color = ToOle(color);
+                characters.Font.Underline = underline ? XlUnderlineStyleSingle : XlUnderlineStyleNone;
+            }
+            finally
+            {
+                ReleaseCom(characters);
+                ReleaseCom(box);
+            }
+        }
+
+        // ป้ายซ้ายของบล็อกตรวจ แบบฟอร์มของ QA : "Dimension / Inspection Level / Sampling / S-3 Reduce / ≥1Pc/cavity" ในช่องเดียว
+        // บล็อกที่ไม่ได้ตรวจไม่ต้องบอกระดับการสุ่ม (ฟอร์มของ QA ขีดฆ่าแค่ชื่อบล็อก)
+        private static string BlockLabel(string blockName, bool enabled, string levelText)
+        {
+            string label = $"{blockName}\nInspection Level";
+            return enabled && !string.IsNullOrWhiteSpace(levelText) ? $"{label}\n{levelText.Trim()}" : label;
+        }
+
+        // ป้ายซ้ายของบล็อกที่ตรวจเป็นตัวสีน้ำเงิน บล็อกที่ไม่ได้ตรวจเป็นตัวดำ (แล้วโดนขีดฆ่า)
+        private static Color LabelColor(bool enabled)
+        {
+            return enabled ? ColorBlue : ColorBlack;
+        }
+
+        // บล็อกที่ไม่ได้ตรวจ : ฟอร์มของ QA ระบายเทาและขีดฆ่าทุกตัวอักษรในบล็อก
+        private static void StrikeIfDisabled(bool enabled, string address)
+        {
+            if (enabled)
+            {
+                return;
+            }
+
+            Excel.Range range = _sheet.Range[ExpandAddress(address)];
+            Excel.Font font = null;
+
+            try
+            {
+                font = range.Font;
+                font.Strikethrough = true;
+            }
+            finally
+            {
+                ReleaseCom(font);
+                ReleaseCom(range);
+            }
+        }
+
+        /// <summary>
+        /// ชื่อจุดวัดเป็นเลขวงกลมแบบฟอร์มของ QA
+        ///   "2"  -> ②
+        ///   "4a" -> ④-a   (ตัวพิมพ์เล็ก = จุดย่อย)
+        ///   "1Y" -> ①-[Y] (ตัวพิมพ์ใหญ่ = ด้านที่มีตราประทับ)
+        /// ชื่อที่ไม่ได้ขึ้นต้นด้วยตัวเลข หรือเกิน ⑳ คงไว้ตามเดิม
+        /// </summary>
+        private static string PointLabel(string pointName)
+        {
+            string name = Nz(pointName).Trim();
+            int digits = 0;
+
+            while (digits < name.Length && char.IsDigit(name[digits]))
+            {
+                digits++;
+            }
+
+            if (digits == 0 || !int.TryParse(name.Substring(0, digits), out int number) || number < 1 || number > CircledNumbers.Length)
+            {
+                return name;
+            }
+
+            string circled = CircledNumbers[number - 1];
+            string suffix = name.Substring(digits).Trim().TrimStart('-').Trim();
+
+            if (suffix.Length == 0)
+            {
+                return circled;
+            }
+
+            return suffix.All(char.IsUpper) ? $"{circled}-[{suffix}]" : $"{circled}-{suffix}";
+        }
+
+        // ความสูงโดยประมาณ (pt) ของข้อความที่ตัดบรรทัด : ช่องที่ merge แล้ว Excel ไม่ยืดแถวให้เอง ต้องตั้งเอง
+        private static double TextHeight(string text, int charsPerLine, double lineHeight)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return 0;
+            }
+
+            int lines = text.Split('\n').Sum(line => Math.Max(1, (int)Math.Ceiling(line.Trim().Length / (double)charsPerLine)));
+            return (lines * lineHeight) + 4;
         }
 
         // ---------- R61-R66 : Pending detail ----------

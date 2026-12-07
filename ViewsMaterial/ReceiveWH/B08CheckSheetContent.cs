@@ -2,8 +2,10 @@
 using RawMat.Property;
 using System;
 using System.Collections.Generic;
+using System.Configuration;
 using System.Data;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 
 namespace RawMat.ViewsMaterial.ReceiveWH
@@ -67,6 +69,13 @@ namespace RawMat.ViewsMaterial.ReceiveWH
         public Dictionary<int, string> ValueByPoint { get; set; } = new Dictionary<int, string>();
     }
 
+    // 1 รูปในช่อง Check point : ใช้รูปชุดเดียวกับที่หน้าตรวจโชว์ (FunctionPath / DimensionPath / AppearancePath ใน App.config)
+    internal class B08Picture
+    {
+        public string Label { get; set; }
+        public string FilePath { get; set; }
+    }
+
     // 1 ตัวอย่างของ Function : db_function_data ไม่มีคอลัมน์ VALUE จึงมีแค่ผลตัดสิน
     internal class B08FunctionSample
     {
@@ -84,7 +93,8 @@ namespace RawMat.ViewsMaterial.ReceiveWH
         // แบบของฟอร์ม ตัดสินจาก sampling type + strictness ของ M-CODE
         public B08Template Template { get; set; } = B08Template.Standard;
 
-        // เปิด/ปิดบล็อก มาจาก info_mat_inspection_list.*_Need -> ตัดสินว่าเทาหรือขาว
+        // เปิด/ปิดบล็อก : M-CODE ต้องตรวจ (info_mat_inspection_list.*_Need) และใบนี้ไม่ได้ถูกตั้งเป็น 3 (ข้าม)
+        // Regular ทำเฉพาะล็อตแรกของเดือน ล็อตอื่นของ M-CODE เดียวกันจึงต้องเป็นสีเทา
         public bool RegularEnabled { get; set; }
         public bool FunctionEnabled { get; set; }
         public bool DimensionEnabled { get; set; }
@@ -96,6 +106,26 @@ namespace RawMat.ViewsMaterial.ReceiveWH
         public string InspectionDate { get; set; }
         public string InspectorName { get; set; }
         public string ReferenceText { get; set; }
+
+        // "อ้างอิงจาก ST-QA-..." จาก info_reference ใส่ช่องเกณฑ์ของ Regular และ Appearance
+        public string CriteriaReferenceText { get; set; }
+
+        // ผล Regular ของล็อตนี้ เช่น "RI2611-0003   OK" (รายละเอียดอยู่ใน FM-QA-B13-A)
+        public string RegularStatusText { get; set; }
+
+        // ข้อความใต้ "Inspection Level" ของแต่ละบล็อก เช่น "S-1 Normal" , "II Normal" , "All"
+        public string FunctionLevelText { get; set; }
+        public string DimensionLevelText { get; set; }
+        public string AppearanceLevelText { get; set; }
+
+        // ท้าย "Final Judgement :" : ไม่ตรวจ Appearance = "-" , ตรวจทุกชิ้น (All) = "N/A" , นอกนั้น "AC = 0 , Re = 1"
+        public string FinalJudgementCriteria { get; set; } = "-";
+
+        // รูปในช่อง Check point เรียงตามลำดับบล็อก Function , Dimension , Appearance
+        public List<B08Picture> Pictures { get; set; } = new List<B08Picture>();
+
+        // บล็อกที่ต้องตรวจแต่หารูปไม่เจอ : เขียนเตือนในช่อง Check point ให้ QA เห็นว่าต้องเพิ่มรูป
+        public List<string> MissingPictures { get; set; } = new List<string>();
 
         // บรรจุภัณฑ์ : ช่อง Judgement 3 บรรทัด (บรรทัดที่ 3 เป็นขนาดบรรจุ)
         public string[] PackingJudgement { get; set; } = new string[2];
@@ -180,8 +210,168 @@ namespace RawMat.ViewsMaterial.ReceiveWH
             ApplyPending(conQA, dataItem, content);
             ApplyTemplate(conQA, dataItem, content);
             ApplyFunctionAndDimension(conQA, dataItem, content);
+            ApplyInspectionLevels(conQA, dataItem, content);
+            ApplyPictures(dataItem, content);
 
             return content;
+        }
+
+        // ---------- Inspection Level ----------
+
+        private const int SamplingAll = 1;
+        private const int SamplingFix = 2;
+        private const int SamplingTable = 3;
+        private const int SamplingPcCavity = 4;
+        private const int SamplingPercent = 5;
+
+        private static void ApplyInspectionLevels(QAdataControllers conQA, QAdataProperty dataItem, B08CheckSheetContent content)
+        {
+            foreach (DataRow row in conQA.B08InspectionLevels(dataItem).Rows)
+            {
+                string text = DescribeInspectionLevel(row);
+
+                switch (Text(row, "PROCESS"))
+                {
+                    case "Function": content.FunctionLevelText = text; break;
+                    case "Dimension": content.DimensionLevelText = text; break;
+                    case "Appearance": content.AppearanceLevelText = text; break;
+                }
+            }
+        }
+
+        // แบบเดียวกับฟอร์มที่ QA ทำมือ : "Sampling" + "S-3 Reduce" + "≥1Pc/cavity" , "II Normal" , "All"
+        private static string DescribeInspectionLevel(DataRow row)
+        {
+            int samplingType = Number(row, "Sampling_Type");
+            int cavityQty = Number(row, "Cavity_Qty");
+            int samplingQty = Number(row, "Sampling_Qty");
+
+            switch (samplingType)
+            {
+                case SamplingAll:
+                    return "All";
+
+                case SamplingFix:
+                    return samplingQty > 0 ? $"Fix {samplingQty} Pcs" : "Fix";
+
+                case SamplingTable:
+                    string level = string.Join(" ", new[] { Text(row, "Strictness_Level_Name"), Text(row, "Strictness_Name") }
+                        .Where(part => part.Length > 0 && part != "N/A"));
+
+                    string perCavity = cavityQty > 0 && samplingQty > 0
+                        ? $"\n≥{samplingQty}{(samplingQty == 1 ? "Pc" : "Pcs")}/cavity"
+                        : string.Empty;
+
+                    return $"Sampling\n{level}{perCavity}".Trim();
+
+                case SamplingPcCavity:
+                    return samplingQty > 0 ? $"{samplingQty} Pcs/cavity" : "Pc/Cavity";
+
+                case SamplingPercent:
+                    return samplingQty > 0 ? $"{samplingQty}% of Lot" : "% Lot Size";
+
+                default:
+                    return string.Empty;
+            }
+        }
+
+        // ---------- รูปในช่อง Check point ----------
+
+        private static readonly string[] PictureExtensions = { ".jpg", ".jpeg", ".png", ".bmp", ".gif" };
+
+        // Regular ไม่ใส่รูป เพราะรายละเอียด Regular อยู่ในฟอร์ม FM-QA-B13-A แยกต่างหาก (ฟอร์ม B08 ตัวอย่างของ QA ก็เว้นไว้)
+        private static void ApplyPictures(QAdataProperty dataItem, B08CheckSheetContent content)
+        {
+            string mCode = dataItem?.M_CODE?.Trim();
+
+            if (string.IsNullOrEmpty(mCode))
+            {
+                return;
+            }
+
+            AddPictures(content, content.FunctionEnabled, "Function", "FunctionPath", mCode);
+            AddPictures(content, content.DimensionEnabled, "Dimension", "DimensionPath", mCode);
+            AddPictures(content, content.AppearanceEnabled, "Appearance", "AppearancePath", mCode);
+        }
+
+        private static void AddPictures(B08CheckSheetContent content, bool enabled, string label, string appSettingKey, string mCode)
+        {
+            if (!enabled)
+            {
+                return;
+            }
+
+            string folder = ConfigurationManager.AppSettings[appSettingKey];
+            List<string> files = FindPictureFiles(folder, mCode);
+
+            if (files == null)
+            {
+                content.MissingPictures.Add($"เปิดโฟลเดอร์รูป {label} ไม่ได้ ({appSettingKey} : {folder})");
+                return;
+            }
+
+            if (files.Count == 0)
+            {
+                content.MissingPictures.Add($"ไม่พบรูป {label} ของ M-CODE {mCode} ในโฟลเดอร์ {appSettingKey}");
+                return;
+            }
+
+            for (int index = 0; index < files.Count; index++)
+            {
+                content.Pictures.Add(new B08Picture
+                {
+                    Label = files.Count == 1 ? label : $"{label} {index + 1}",
+                    FilePath = files[index]
+                });
+            }
+        }
+
+        /// <summary>
+        /// รูปของ M-CODE นี้พอดีชื่อ : "MCODE.jpg" และรูปเพิ่ม "MCODE_2.jpg" , "MCODE_3.jpg"
+        /// ไม่เอาชื่อที่แค่ขึ้นต้นเหมือนกัน เพราะ CAM010 จะไปหยิบรูปของ CAM010-NB มาด้วย
+        /// คืน null เมื่อเปิดโฟลเดอร์ไม่ได้ (ยังไม่ได้ตั้ง path หรือ network หลุด)
+        /// </summary>
+        private static List<string> FindPictureFiles(string folder, string mCode)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
+                {
+                    return null;
+                }
+
+                return Directory.GetFiles(folder, mCode + "*")
+                    .Where(path => PictureExtensions.Contains(Path.GetExtension(path).ToLowerInvariant()))
+                    .Select(path => new { Path = path, Order = PictureOrder(Path.GetFileNameWithoutExtension(path), mCode) })
+                    .Where(item => item.Order >= 0)
+                    .OrderBy(item => item.Order)
+                    .Select(item => item.Path)
+                    .ToList();
+            }
+            catch (Exception)
+            {
+                return null;
+            }
+        }
+
+        // 0 = ชื่อตรง M-CODE , n = MCODE_n , -1 = ไม่ใช่รูปของ M-CODE นี้
+        private static int PictureOrder(string fileName, string mCode)
+        {
+            if (string.Equals(fileName, mCode, StringComparison.OrdinalIgnoreCase))
+            {
+                return 0;
+            }
+
+            string prefix = mCode + "_";
+
+            if (fileName.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                && int.TryParse(fileName.Substring(prefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out int number)
+                && number > 0)
+            {
+                return number;
+            }
+
+            return -1;
         }
 
         // เลือกแบบฟอร์มและคำนวณว่าโซนกลางต้องยืดแค่ไหน
@@ -229,7 +419,8 @@ namespace RawMat.ViewsMaterial.ReceiveWH
                 }
             }
 
-            content.FunctionMethodText = string.Join(" , ", methods);
+            // ฟอร์มของ QA เขียนวิธีตรวจทีละบรรทัด
+            content.FunctionMethodText = string.Join("\n", methods);
             content.FunctionEquipmentText = string.Join(" , ", equipment);
 
             // 1 บล็อกวางได้ 5 ตัวอย่าง ถ้ามากกว่านั้นต้องเพิ่มบล็อกลงล่าง
@@ -361,7 +552,7 @@ namespace RawMat.ViewsMaterial.ReceiveWH
                 return min.Length == 0 ? string.Empty : min + suffix;
             }
 
-            return (IsZeroOrEmpty(min) ? $"≤ {max}" : $"{min}～{max}") + suffix;
+            return (IsZeroOrEmpty(min) ? $"≤ {max}" : $"{min} ~ {max}") + suffix;
         }
 
         /// <summary>
@@ -479,16 +670,48 @@ namespace RawMat.ViewsMaterial.ReceiveWH
             dataItem.inspQty = Text(row, "Inspection_Qty");
             dataItem.Regular_No = Text(row, "Regular_No");
 
-            content.RegularEnabled = IsOn(row, "Regular_Check_Need");
-            content.FunctionEnabled = IsOn(row, "Function_Check_Need");
-            content.DimensionEnabled = IsOn(row, "Dimension_Check_Need");
-            content.AppearanceEnabled = IsOn(row, "Appearance_Check_Need");
+            // ต้องตรวจตาม M-CODE และใบนี้ไม่ได้ถูกข้าม (3) : Regular ล็อตที่ไม่ใช่ล็อตแรกของเดือนจะเป็น 3
+            content.RegularEnabled = IsOn(row, "Regular_Check_Need") && !IsSkipped(row, "Regular_Check");
+            content.FunctionEnabled = IsOn(row, "Function_Check_Need") && !IsSkipped(row, "Function_Check");
+            content.DimensionEnabled = IsOn(row, "Dimension_Check_Need") && !IsSkipped(row, "Dimension_Check");
+            content.AppearanceEnabled = IsOn(row, "Appearance_Check_Need") && !IsSkipped(row, "Appearance_Check");
 
             content.IssueBy = Text(row, "Emp_Receive_WH");
             content.IssueTime = FormatDateTime(row, "Receive_WH_Date");
             content.ReferenceText = Text(row, "Reference");
+            content.CriteriaReferenceText = content.ReferenceText.Length == 0 ? string.Empty : $"อ้างอิงจาก {content.ReferenceText}";
+
+            content.RegularStatusText = content.RegularEnabled
+                ? $"{dataItem.Regular_No}   {RegularStatusLabel(Text(row, "Regular_Check"))}".Trim()
+                : string.Empty;
+
+            if (!content.AppearanceEnabled)
+            {
+                content.FinalJudgementCriteria = "-";
+            }
+            else
+            {
+                content.FinalJudgementCriteria = Number(row, "APP_SAMPLING_TYPE") == SamplingAll ? "N/A" : "AC = 0 , Re = 1";
+            }
 
             content.InspectionQtyValue = Text(row, "Inspection_Qty");
+        }
+
+        private static bool IsSkipped(DataRow row, string column)
+        {
+            return Text(row, column) == "3";
+        }
+
+        private static string RegularStatusLabel(string status)
+        {
+            switch (status)
+            {
+                case "1": return "OK";
+                case "4": return "OK (รอ Approve)";
+                case "0": return "NG";
+                case "6": return "Pending";
+                default: return string.Empty;
+            }
         }
 
         // บรรทัด 1-2 = ผลตัดสิน , บรรทัด 3 แยกเป็นผลตัดสิน (T14) กับตัวเลขคำนวณขนาดบรรจุ (T15)

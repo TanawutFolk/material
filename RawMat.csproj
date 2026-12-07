@@ -538,6 +538,7 @@
       <DependentUpon>userControlRegular.cs</DependentUpon>
     </Compile>
     <Compile Include="ViewsMaterial\ReceiveWH\B08CheckSheetContent.cs" />
+    <Compile Include="ViewsMaterial\ReceiveWH\B08Export.cs" />
     <Compile Include="ViewsMaterial\ReceiveWH\ExportExcellB08.cs" />
     <Compile Include="ViewsMaterial\ReceiveWH\userControlCheckSheet.cs">
       <SubType>UserControl</SubType>

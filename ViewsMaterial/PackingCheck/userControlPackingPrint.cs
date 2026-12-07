@@ -289,6 +289,9 @@ namespace RawMat.ViewsMaterial.PackingCheck
 
                 loadstatus();
 
+                // ทุกขั้นจบแล้วสร้าง FM-QA-B08 ให้เอง
+                RawMat.ViewsMaterial.ReceiveWH.B08Export.TryAutoExport(this, propQA.Report_No);
+
                 this.Controls.Clear();
                 bt_rec_pack_Click();
 

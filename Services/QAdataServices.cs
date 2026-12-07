@@ -988,6 +988,11 @@ namespace RawMat.Services
             return SearchOnQaDb(sqlFactory.B08FunctionData(dataItem));
         }
 
+        public OutputOnDbProperty B08InspectionLevels(QAdataProperty dataItem)
+        {
+            return SearchOnQaDb(sqlFactory.B08InspectionLevels(dataItem));
+        }
+
         private OutputOnDbProperty SearchOnQaDb(string statement)
         {
             strConnection = ConfigurationManager.ConnectionStrings["ConnectionStrMysqlQA"].ConnectionString;

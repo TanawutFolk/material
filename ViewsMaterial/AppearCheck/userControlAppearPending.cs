@@ -438,6 +438,9 @@ namespace RawMat.ViewsMaterial.AppearCheck
                 return;
             }
 
+            // ตัดสินงาน NG ครบแล้วทุกขั้นจบ : สร้าง FM-QA-B08 ให้เอง
+            RawMat.ViewsMaterial.ReceiveWH.B08Export.TryAutoExport(this, propQA.Report_No);
+
             if (hasNg)
             {
                 ShowPendingAlert(hasOk);

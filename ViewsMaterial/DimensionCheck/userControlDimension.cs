@@ -168,7 +168,9 @@ namespace RawMat.ViewsMaterial.DimensionCheck
 
                     if (conQA.UpdateReportStatusLotNo(propQA) == true)
                     {
- 
+                        // ทุกขั้นจบแล้วสร้าง FM-QA-B08 ให้เอง (Function / Dimension / Appearance ใครจบทีหลังสุดเป็นคนสร้าง)
+                        RawMat.ViewsMaterial.ReceiveWH.B08Export.TryAutoExport(this, propQA.Report_No);
+
                         ProcStatus status;
 
                         bool parsed = int.TryParse(propQA.inProcStatus, out int statusId) && Enum.IsDefined(typeof(ProcStatus), statusId);

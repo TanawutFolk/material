@@ -2692,6 +2692,11 @@ namespace RawMat.Controllers
             return SearchB08(() => _model.B08FunctionData(dataItem), "B08 : function data");
         }
 
+        public DataTable B08InspectionLevels(QAdataProperty dataItem)
+        {
+            return SearchB08(() => _model.B08InspectionLevels(dataItem), "B08 : inspection level");
+        }
+
         private DataTable SearchB08(Func<OutputOnDbProperty> query, string label)
         {
             try

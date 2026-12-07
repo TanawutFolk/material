@@ -718,5 +718,11 @@ namespace RawMat.Models
             return resultData;
         }
 
+        public OutputOnDbProperty B08InspectionLevels(QAdataProperty dataItem)
+        {
+            resultData = services.B08InspectionLevels(dataItem);
+            return resultData;
+        }
+
     }
 }

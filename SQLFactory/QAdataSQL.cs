@@ -2489,22 +2489,50 @@ namespace RawMat.SQLFactory
         // ---------- ชุด query สำหรับ FM-QA-B08-F Receiving Inspection Check Sheet ----------
 
         // หัวเอกสาร + flag ว่าต้องตรวจอะไรบ้าง (ใช้ตัดสินว่าบล็อกไหนเทา บล็อกไหนขาว)
+        // สถานะของแต่ละ process ในใบนี้ด้วย : Regular ทำเฉพาะล็อตแรกของเดือน ล็อตอื่นได้ 3 (ข้าม) ทั้งที่ M-CODE ตั้งว่าต้องทำ
+        // ใช้ตัดสินว่าใบตรวจครบหรือยังก่อน export อัตโนมัติ (B08Export.IsComplete) ด้วย
         public string B08Header(QAdataProperty dataItem)
         {
             return $@"SELECT r.`Report_No`, r.`M_Code`, r.`Material_Name`, r.`Receive_Date`, r.`Invoice_No`,
                              r.`Vendor_Name`, r.`Lot_Size`, r.`Inspection_Qty`, r.`Regular_No`,
                              s.`Emp_Receive_WH`, s.`Receive_WH_Date`,
+                             s.`Keep_Data`, s.`Receive_WH`, s.`Packing_Check`, s.`Regular_Check`,
+                             s.`Inspection_Data_Check`, s.`Function_Check`, s.`Dimension_Check`, s.`Appearance_Check`,
                              COALESCE(e.`Keep_Data_Need`, 0)        AS `Keep_Data_Need`,
                              COALESCE(e.`Regular_Check_Need`, 0)    AS `Regular_Check_Need`,
                              COALESCE(e.`Function_Check_Need`, 0)   AS `Function_Check_Need`,
                              COALESCE(e.`Dimension_Check_Need`, 0)  AS `Dimension_Check_Need`,
                              COALESCE(e.`Appearance_Check_Need`, 0) AS `Appearance_Check_Need`,
+                             aps.`Sampling_Type`                    AS `APP_SAMPLING_TYPE`,
                              ref.`Reference`
                       FROM `db_receive_mat` r
                       LEFT JOIN `db_report_status` s ON r.`Report_No` = s.`Report_No`
                       LEFT JOIN `info_mat_inspection_list` e ON r.`M_Code` = e.`M_CODE`
+                      LEFT JOIN `info_appearance_sampling` aps ON r.`M_Code` = aps.`M_Code`
                       LEFT JOIN `info_reference` ref ON r.`M_Code` = ref.`M_Code`
                       WHERE r.`Report_No` = {ToSqlTextValue(dataItem.Report_No)}";
+        }
+
+        // ข้อความ Inspection Level ใต้หัวบล็อก Function / Dimension / Appearance เช่น "S-1 Normal" , "II Normal" , "All"
+        public string B08InspectionLevels(QAdataProperty dataItem)
+        {
+            string mCode = ToSqlTextValue(dataItem.M_CODE);
+
+            return $@"SELECT x.`PROCESS`, x.`Sampling_Type`, t.`Sampling_Type_Name`, x.`Cavity_Qty`, x.`Sampling_Qty`,
+                             st.`Strictness_Name`, sl.`Strictness_Level_Name`
+                      FROM (
+                            SELECT 'Function' AS `PROCESS`, `Sampling_Type`, `Cavity_Qty`, `Sampling_Qty`, `Strictness_Type`, `Strictness_Level`
+                              FROM `info_function_sampling` WHERE `M_Code` = {mCode}
+                            UNION ALL
+                            SELECT 'Dimension', `Sampling_Type`, `Cavity_Qty`, `Sampling_Qty`, `Strictness_Type`, `Strictness_Level`
+                              FROM `info_dimension_sampling` WHERE `M_Code` = {mCode}
+                            UNION ALL
+                            SELECT 'Appearance', `Sampling_Type`, `Cavity_Qty`, `Sampling_Qty`, `Strictness_Type`, `Strictness_Level`
+                              FROM `info_appearance_sampling` WHERE `M_Code` = {mCode}
+                           ) x
+                      LEFT JOIN `info_sampling_type` t ON t.`Sampling_Type` = x.`Sampling_Type`
+                      LEFT JOIN `info_strictness_type` st ON st.`Strictness_Type` = x.`Strictness_Type`
+                      LEFT JOIN `info_strictness_level` sl ON sl.`Strictness_Level` = x.`Strictness_Level`";
         }
 
         // บรรจุภัณฑ์ 3 บรรทัด : info_method ID 1-3 ตรงกับข้อความในฟอร์ม

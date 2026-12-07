@@ -2666,6 +2666,9 @@ int perPackQty = (int)Math.Ceiling(totalSampleQty / (double)packCount);
                             propQA.TOTAL_STATUS = "9"; // Complete - adjust if needed
                             conQA.UpdateReportStatus(propQA);
 
+                            // Appearance ครบไม่มี NG ค้าง ถ้าขั้นอื่นจบแล้วด้วยสร้าง FM-QA-B08 ให้เอง
+                            RawMat.ViewsMaterial.ReceiveWH.B08Export.TryAutoExport(this, propQA.Report_No);
+
                             using (frmAlert alert = new frmAlert())
                             {
                                 alert.ShowDialog(FindForm());

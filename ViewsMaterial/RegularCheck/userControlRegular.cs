@@ -214,6 +214,9 @@ namespace RawMat.ViewsMaterial.RegularCheck
                             PrepareEndAtRegularExcel();
                         }
 
+                        // ทุกขั้นจบแล้วสร้าง FM-QA-B08 ให้เอง (NG = Pending ยังไม่จบ จะไม่สร้าง)
+                        RawMat.ViewsMaterial.ReceiveWH.B08Export.TryAutoExport(this, propQA.Report_No);
+
                         HideRecordLoading();
 
                         ProcStatus status;

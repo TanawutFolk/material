@@ -178,6 +178,9 @@ namespace RawMat.ViewsMaterial.RegularCheck
                                     propQA.reportStatus = "1";
                                     if (conQA.UpdateRegularRef(propQA) == true)
                                     {
+                                        // Ref ผล Regular จากใบอื่นแล้วทุกขั้นจบ : สร้าง FM-QA-B08 ให้เอง
+                                        RawMat.ViewsMaterial.ReceiveWH.B08Export.TryAutoExport(this, propQA.Report_No);
+
                                        
 
                                         CustomMsgBoxBase.ShowCustomMessageBox(

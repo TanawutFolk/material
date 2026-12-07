@@ -723,6 +723,9 @@ namespace RawMat.ViewsMaterial.PackingCheck
             // ผลจริงลง db_packing_check แล้ว ร่างไม่ต้องใช้อีก
             conQA.DeleteInspectionDraft(propQA);
 
+            // ใบที่ตรวจแค่ Packing ขั้นนี้คือขั้นสุดท้าย : ทุกขั้นจบแล้วสร้าง FM-QA-B08 ให้เอง
+            RawMat.ViewsMaterial.ReceiveWH.B08Export.TryAutoExport(this, propQA.Report_No);
+
             //if (rb_ng_method1.Checked)
             //{
             //    if (rb_ok_method2.Checked || rb_ok_method3.Checked)

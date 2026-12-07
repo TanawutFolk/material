@@ -26,6 +26,7 @@ namespace RawMat.ViewsMaterial.Main
         private DateTime today;
         private bool isLoadingData;
         private const string DeleteColumnName = "DeleteReport";
+        private const string B08ColumnName = "ExportB08";
 
         // ตัวแปรนับจำนวนการคลิก
         private int clickCount = 0;
@@ -104,6 +105,7 @@ namespace RawMat.ViewsMaterial.Main
             dtg_receiveMatSearch.SuspendLayout();
             dtg_receiveMatSearch.DataSource = receiveMatData;
             EnsureDeleteButtonColumn();
+            EnsureB08ButtonColumn();
             ApplyColumnSettings();
             dtg_receiveMatSearch.ResumeLayout();
 
@@ -156,6 +158,104 @@ namespace RawMat.ViewsMaterial.Main
 
             dtg_receiveMatSearch.Columns[DeleteColumnName].DisplayIndex = dtg_receiveMatSearch.Columns.Count - 1;
         }
+
+        // ปุ่มสร้าง FM-QA-B08 ใหม่ (Admin) : ไฟล์สร้างเองอัตโนมัติตอนใบตรวจครบ ปุ่มนี้ไว้สร้างซ้ำหรือสร้างใบที่ยังไม่ครบ
+        private void EnsureB08ButtonColumn()
+        {
+            if (employee?.EMP_LEVEL != "1" || dtg_receiveMatSearch.DataSource == null)
+            {
+                if (dtg_receiveMatSearch.Columns.Contains(B08ColumnName))
+                {
+                    dtg_receiveMatSearch.Columns.Remove(B08ColumnName);
+                }
+                return;
+            }
+
+            if (!dtg_receiveMatSearch.Columns.Contains(B08ColumnName))
+            {
+                var b08Column = new DataGridViewButtonColumn
+                {
+                    Name = B08ColumnName,
+                    HeaderText = "B08",
+                    Text = "B08",
+                    UseColumnTextForButtonValue = true,
+                    Width = 60,
+                    AutoSizeMode = DataGridViewAutoSizeColumnMode.None
+                };
+
+                dtg_receiveMatSearch.Columns.Add(b08Column);
+            }
+
+            // อยู่ก่อนปุ่ม Delete เสมอ กดพลาดจะได้ไม่โดน Delete
+            int lastIndex = dtg_receiveMatSearch.Columns.Count - 1;
+            dtg_receiveMatSearch.Columns[B08ColumnName].DisplayIndex = dtg_receiveMatSearch.Columns.Contains(DeleteColumnName) ? lastIndex - 1 : lastIndex;
+        }
+
+        private void ExportB08Report(int rowIndex)
+        {
+            if (employee?.EMP_LEVEL != "1" || rowIndex < 0 || rowIndex >= dtg_receiveMatSearch.Rows.Count)
+            {
+                return;
+            }
+
+            string reportNo = GetGridCellText(dtg_receiveMatSearch.Rows[rowIndex], "Report No");
+            if (string.IsNullOrWhiteSpace(reportNo))
+            {
+                return;
+            }
+
+            if (!ViewsMaterial.ReceiveWH.B08Export.IsConfigured)
+            {
+                MessageBox.Show(ViewsMaterial.ReceiveWH.B08Export.NotConfiguredMessage + "\nตั้งค่าแล้วเปิดโปรแกรมใหม่",
+                    "FM-QA-B08", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            bool complete = ViewsMaterial.ReceiveWH.B08Export.IsComplete(conQA, reportNo);
+            string question = complete
+                ? $"สร้างไฟล์ FM-QA-B08 ของ {reportNo} ?\n(ถ้ามีไฟล์เดิมจะสร้างทับ)"
+                : $"{reportNo} ยังตรวจไม่ครบทุกขั้น\nไฟล์ที่ได้จะมีช่องที่ยังว่าง ต้องการสร้างหรือไม่?";
+
+            using (var frm = new frmConfirm(question))
+            {
+                if (frm.ShowDialog(this) != DialogResult.Yes)
+                {
+                    return;
+                }
+            }
+
+            string filePath;
+            Cursor = Cursors.WaitCursor;
+
+            try
+            {
+                filePath = ViewsMaterial.ReceiveWH.B08Export.Export(reportNo);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("สร้างไฟล์ FM-QA-B08 ไม่สำเร็จ\n" + ex.Message, "FM-QA-B08", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+            finally
+            {
+                Cursor = Cursors.Default;
+            }
+
+            if (MessageBox.Show($"สร้างไฟล์แล้ว\n{filePath}\n\nเปิดไฟล์หรือไม่?", "FM-QA-B08",
+                    MessageBoxButtons.YesNo, MessageBoxIcon.Information) != DialogResult.Yes)
+            {
+                return;
+            }
+
+            try
+            {
+                Process.Start(new ProcessStartInfo { FileName = filePath, UseShellExecute = true });
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("เปิดไฟล์ไม่ได้ : " + ex.Message, "FM-QA-B08", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
         private void WireGridEvents()
         {
             dtg_receiveMatSearch.CellFormatting -= dtg_receiveMatSearch_CellFormatting;
@@ -206,6 +306,7 @@ namespace RawMat.ViewsMaterial.Main
             dtg_receiveMatSearch.SuspendLayout();
             dtg_receiveMatSearch.DataSource = rows.Length > 0 ? rows.CopyToDataTable() : null;
             EnsureDeleteButtonColumn();
+            EnsureB08ButtonColumn();
             ApplyColumnSettings();
             dtg_receiveMatSearch.ResumeLayout();
         }
@@ -286,6 +387,12 @@ namespace RawMat.ViewsMaterial.Main
                 if (columnName == DeleteColumnName)
                 {
                     DeleteReportHistory(e.RowIndex);
+                    return;
+                }
+
+                if (columnName == B08ColumnName)
+                {
+                    ExportB08Report(e.RowIndex);
                     return;
                 }
 
