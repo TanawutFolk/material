@@ -615,6 +615,9 @@
     <Compile Include="ViewsMaterial\Setting\UserControl\NgModeSettingControl.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="ViewsMaterial\Setting\InspectionSettingExport.cs" />
+    <Compile Include="ViewsMaterial\Setting\InspectionSettingImport.cs" />
+    <Compile Include="ViewsMaterial\Setting\form\frmInspectionImportPreview.cs" />
     <Compile Include="ViewsMaterial\Setting\SettingGridActionMenu.cs" />
     <Compile Include="ViewsMaterial\Setting\UserControl\NgModeSettingControl.Designer.cs">
       <DependentUpon>NgModeSettingControl.cs</DependentUpon>

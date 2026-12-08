@@ -21,6 +21,24 @@ namespace RawMat.Models
             return resultData;
         }
 
+        public OutputOnDbProperty SearchInspectionSettingExport(SettingProperty dataItem)
+        {
+            resultData = services.SearchInspectionSettingExport(dataItem);
+            return resultData;
+        }
+
+        public OutputOnDbProperty SearchInspectionPointExport(SettingProperty dataItem)
+        {
+            resultData = services.SearchInspectionPointExport(dataItem);
+            return resultData;
+        }
+
+        public OutputOnDbProperty SearchFunctionCheckMethodExport(SettingProperty dataItem)
+        {
+            resultData = services.SearchFunctionCheckMethodExport(dataItem);
+            return resultData;
+        }
+
         public OutputOnDbProperty SearchMCodeInMES(SettingProperty dataItem)
         {
             resultData = services.SearchMCodeInMES(dataItem);

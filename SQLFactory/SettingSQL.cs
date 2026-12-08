@@ -2,6 +2,8 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
+using System.Text;
 
 namespace RawMat.SQLFactory
 {
@@ -194,6 +196,123 @@ namespace RawMat.SQLFactory
                 WHERE a.M_CODE = 'dataItem.M_CODE' ";
 
             sql = sql.Replace("dataItem.M_CODE", CleanSqlText(dataItem.M_CODE));
+
+            return sql;
+        }
+
+        // ─── Export ค่าตั้ง Inspection แบบครบรายละเอียด ดู ViewsMaterial/Setting/InspectionSettingExport.cs ───
+
+        // ตาราง sampling ของแต่ละขั้น : prefix ชื่อคอลัมน์ผลลัพธ์ , ตาราง , คอลัมน์ธงว่าเช็คขั้นนี้ไหม
+        private static readonly (string Prefix, string Table, string NeedColumn)[] ExportSamplingTables =
+        {
+            ("REG",  "info_regular_sampling",    "Regular_Check_Need"),
+            ("FUNC", "info_function_sampling",   "Function_Check_Need"),
+            ("DIM",  "info_dimension_sampling",  "Dimension_Check_Need"),
+            ("APP",  "info_appearance_sampling", "Appearance_Check_Need")
+        };
+
+        private string ToSqlInList(IEnumerable<string> values)
+        {
+            List<string> items = (values ?? Enumerable.Empty<string>())
+                .Where(value => !string.IsNullOrWhiteSpace(value))
+                .Select(value => $"'{CleanSqlText(value)}'")
+                .ToList();
+
+            // IN () ว่างเป็น syntax error ใส่ NULL แทน ได้ผลเป็น 0 แถว
+            return items.Count == 0 ? "NULL" : string.Join(", ", items);
+        }
+
+        /// <summary>1 แถว = 1 M-CODE : ธงว่าเช็คขั้นไหน + วิธีสุ่มตัวอย่างของทั้ง 4 ขั้น (แปลงรหัสเป็นชื่อแล้ว)</summary>
+        public string SearchInspectionSettingExport(SettingProperty dataItem)
+        {
+            var select = new StringBuilder(@"
+                SELECT
+                    a.M_CODE,
+                    CASE WHEN IFNULL(a.INUSE, 1) = 1 THEN 'Active' ELSE 'InActive' END AS STATUS_TEXT,
+                    CASE WHEN a.Keep_Data_Need = 1 THEN 'Keep' ELSE 'No' END AS KEEP_DATA_TEXT,
+                    CASE WHEN a.Packing_Check_Mode = 1 THEN 'Check' ELSE 'No' END AS PACKING_TEXT");
+            var joins = new StringBuilder();
+
+            foreach (var (prefix, table, needColumn) in ExportSamplingTables)
+            {
+                string s = prefix.ToLowerInvariant();
+
+                select.Append($@",
+                    CASE WHEN a.{needColumn} = 1 THEN 'Check' ELSE 'No' END AS {prefix}_CHECK,
+                    {s}.Cavity_Qty AS {prefix}_CAVITY_QTY,
+                    {s}.Cavity_Name AS {prefix}_CAVITY_NAME,
+                    {s}_type.Sampling_Type_Name AS {prefix}_SAMPLING_TYPE,
+                    {s}.Sampling_Qty AS {prefix}_SAMPLING_QTY,
+                    {s}_strict.Strictness_Name AS {prefix}_STRICTNESS_TYPE,
+                    {s}_level.Strictness_Level_Name AS {prefix}_STRICTNESS_LEVEL");
+
+                joins.Append($@"
+                LEFT JOIN {table} {s} ON {s}.M_Code = a.M_CODE
+                LEFT JOIN info_sampling_type {s}_type ON {s}_type.Sampling_Type = {s}.Sampling_Type
+                LEFT JOIN info_strictness_type {s}_strict ON {s}_strict.Strictness_Type = {s}.Strictness_Type
+                LEFT JOIN info_strictness_level {s}_level ON {s}_level.Strictness_Level = {s}.Strictness_Level");
+            }
+
+            sql = select + @"
+                FROM info_mat_inspection_list a" + joins + $@"
+                WHERE a.M_CODE IN ({ToSqlInList(dataItem?.Export_M_CODE_List)})
+                ORDER BY a.M_CODE;";
+
+            return sql;
+        }
+
+        /// <summary>
+        /// 1 แถว = 1 จุดวัด ของ Regular / Function / Dimension (คอลัมน์ CHECK_KIND บอกว่าเป็นของขั้นไหน)
+        /// เอาเฉพาะขั้นที่เปิดเช็คอยู่ : ขั้นที่ปิดไปแล้วอาจยังมีจุดวัดเก่าค้างใน DB และหน้า Revise ก็ไม่โชว์
+        /// </summary>
+        public string SearchInspectionPointExport(SettingProperty dataItem)
+        {
+            string inList = ToSqlInList(dataItem?.Export_M_CODE_List);
+
+            // info_function_equipment ไม่มีคอลัมน์ JUDGE_TYPE (หน้า Function ไม่มีจุดแบบตัดสิน OK/NG)
+            sql = $@"
+                SELECT 'Regular' AS CHECK_KIND, e.M_CODE, e.POINT_ORDER, t.Equipment_Name AS EQUIPMENT_NAME, e.POINT_NAME,
+                       e.CRITERIA_MIN, e.CRITERIA_MAX, e.UNIT, e.JUDGE_TYPE, j.JUDGE_TYPE_NAME
+                FROM info_regular_equipment e
+                JOIN info_mat_inspection_list a ON a.M_CODE = e.M_CODE AND a.Regular_Check_Need = 1
+                LEFT JOIN info_equipment_type t ON t.Equipment_Type = e.EQUIPMENT_TYPE
+                LEFT JOIN info_judge_type j ON j.JUDGE_TYPE = e.JUDGE_TYPE
+                WHERE e.M_CODE IN ({inList})
+
+                UNION ALL
+
+                SELECT 'Function', e.M_CODE, e.POINT_ORDER, t.Equipment_Name, e.POINT_NAME,
+                       e.CRITERIA_MIN, e.CRITERIA_MAX, e.UNIT, NULL, NULL
+                FROM info_function_equipment e
+                JOIN info_mat_inspection_list a ON a.M_CODE = e.M_CODE AND a.Function_Check_Need = 1
+                LEFT JOIN info_equipment_type t ON t.Equipment_Type = e.EQUIPMENT_TYPE
+                WHERE e.M_CODE IN ({inList})
+
+                UNION ALL
+
+                SELECT 'Dimension', e.M_CODE, e.POINT_ORDER, t.Equipment_Name, e.POINT_NAME,
+                       e.CRITERIA_MIN, e.CRITERIA_MAX, e.UNIT, e.JUDGE_TYPE, j.JUDGE_TYPE_NAME
+                FROM info_dimension_equipment e
+                JOIN info_mat_inspection_list a ON a.M_CODE = e.M_CODE AND a.Dimension_Check_Need = 1
+                LEFT JOIN info_equipment_type t ON t.Equipment_Type = e.EQUIPMENT_TYPE
+                LEFT JOIN info_judge_type j ON j.JUDGE_TYPE = e.JUDGE_TYPE
+                WHERE e.M_CODE IN ({inList})
+
+                ORDER BY CHECK_KIND, M_CODE, POINT_ORDER;";
+
+            return sql;
+        }
+
+        /// <summary>1 แถว = 1 ข้อวิธีทดสอบ Function (เฉพาะ M-CODE ที่เปิดเช็ค Function อยู่)</summary>
+        public string SearchFunctionCheckMethodExport(SettingProperty dataItem)
+        {
+            sql = $@"
+                SELECT m.M_CODE, m.CHECK_ORDER, m.CHECK_DETAIL
+                FROM info_function_check_method m
+                JOIN info_mat_inspection_list a ON a.M_CODE = m.M_CODE AND a.Function_Check_Need = 1
+                WHERE m.INUSE = 1
+                  AND m.M_CODE IN ({ToSqlInList(dataItem?.Export_M_CODE_List)})
+                ORDER BY m.M_CODE, m.CHECK_ORDER;";
 
             return sql;
         }

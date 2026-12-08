@@ -33,6 +33,7 @@
             this.panel3 = new System.Windows.Forms.Panel();
             this.dtgInspectionSetting = new Bunifu.Framework.UI.BunifuCustomDataGrid();
             this.btnExportInspection = new Bunifu.Framework.UI.BunifuFlatButton();
+            this.btnImportInspection = new Bunifu.Framework.UI.BunifuFlatButton();
             this.panel1.SuspendLayout();
             this.panel2.SuspendLayout();
             this.panel3.SuspendLayout();
@@ -64,6 +65,7 @@
             // panel2
             // 
             this.panel2.BackColor = System.Drawing.Color.White;
+            this.panel2.Controls.Add(this.btnImportInspection);
             this.panel2.Controls.Add(this.btnExportInspection);
             this.panel2.Controls.Add(this.label3);
             this.panel2.Controls.Add(this.cboStatus);
@@ -314,7 +316,41 @@
             this.btnExportInspection.Textcolor = System.Drawing.Color.White;
             this.btnExportInspection.TextFont = new System.Drawing.Font("Microsoft YaHei", 12F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.btnExportInspection.Click += new System.EventHandler(this.btnExportInspection_Click);
-            // 
+            //
+            // btnImportInspection
+            //
+            this.btnImportInspection.Activecolor = System.Drawing.Color.FromArgb(((int)(((byte)(70)))), ((int)(((byte)(130)))), ((int)(((byte)(180)))));
+            this.btnImportInspection.BackColor = System.Drawing.Color.SteelBlue;
+            this.btnImportInspection.BackgroundImageLayout = System.Windows.Forms.ImageLayout.Stretch;
+            this.btnImportInspection.BorderRadius = 0;
+            this.btnImportInspection.ButtonText = "Import";
+            this.btnImportInspection.DisabledColor = System.Drawing.Color.Gray;
+            this.btnImportInspection.Iconcolor = System.Drawing.Color.Transparent;
+            this.btnImportInspection.Iconimage = null;
+            this.btnImportInspection.Iconimage_right = null;
+            this.btnImportInspection.Iconimage_right_Selected = null;
+            this.btnImportInspection.Iconimage_Selected = null;
+            this.btnImportInspection.IconMarginLeft = 0;
+            this.btnImportInspection.IconMarginRight = 0;
+            this.btnImportInspection.IconRightVisible = true;
+            this.btnImportInspection.IconRightZoom = 0D;
+            this.btnImportInspection.IconVisible = true;
+            this.btnImportInspection.IconZoom = 90D;
+            this.btnImportInspection.IsTab = false;
+            this.btnImportInspection.Location = new System.Drawing.Point(871, 44);
+            this.btnImportInspection.Name = "btnImportInspection";
+            this.btnImportInspection.Normalcolor = System.Drawing.Color.SteelBlue;
+            this.btnImportInspection.OnHovercolor = System.Drawing.Color.LightSkyBlue;
+            this.btnImportInspection.OnHoverTextColor = System.Drawing.Color.SteelBlue;
+            this.btnImportInspection.selected = false;
+            this.btnImportInspection.Size = new System.Drawing.Size(90, 27);
+            this.btnImportInspection.TabIndex = 8;
+            this.btnImportInspection.Text = "Import";
+            this.btnImportInspection.TextAlign = System.Drawing.ContentAlignment.MiddleCenter;
+            this.btnImportInspection.Textcolor = System.Drawing.Color.White;
+            this.btnImportInspection.TextFont = new System.Drawing.Font("Microsoft YaHei", 12F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.btnImportInspection.Click += new System.EventHandler(this.btnImportInspection_Click);
+            //
             // InspectionSettingControl
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
@@ -350,5 +386,6 @@
         private System.Windows.Forms.Panel panel3;
         private Bunifu.Framework.UI.BunifuCustomDataGrid dtgInspectionSetting;
         private Bunifu.Framework.UI.BunifuFlatButton btnExportInspection;
+        private Bunifu.Framework.UI.BunifuFlatButton btnImportInspection;
     }
 }

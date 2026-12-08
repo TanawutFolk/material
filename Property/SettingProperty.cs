@@ -24,6 +24,9 @@ namespace RawMat.Property
         public string Search_M_CODE { get; set; }
         public string Search_Status { get; set; }
 
+        /// <summary>M-CODE ที่โชว์อยู่ในตารางหน้า Inspection Setting ตอนกด Export (ดู InspectionSettingExport)</summary>
+        public List<string> Export_M_CODE_List { get; set; }
+
         // --- Tab 1: Regular Sampling ---
         public string Reg_Cavity_Qty { get; set; }
         public string Reg_Cavity_Name { get; set; }

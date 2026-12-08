@@ -71,6 +71,43 @@ namespace RawMat.Controllers
             return result;
         }
 
+        public DataTable SearchInspectionSettingExport(SettingProperty dataItem)
+        {
+            return SearchOrShowError(() => _model.SearchInspectionSettingExport(dataItem));
+        }
+
+        public DataTable SearchInspectionPointExport(SettingProperty dataItem)
+        {
+            return SearchOrShowError(() => _model.SearchInspectionPointExport(dataItem));
+        }
+
+        public DataTable SearchFunctionCheckMethodExport(SettingProperty dataItem)
+        {
+            return SearchOrShowError(() => _model.SearchFunctionCheckMethodExport(dataItem));
+        }
+
+        /// <summary>เหมือนเมธอด Search อื่นในคลาสนี้ : ไม่สำเร็จแจ้ง error แล้วคืน null</summary>
+        private DataTable SearchOrShowError(Func<OutputOnDbProperty> search)
+        {
+            try
+            {
+                _resultData = search();
+
+                if (_resultData.StatusOnDb == true)
+                {
+                    return _resultData.ResultOnDb;
+                }
+
+                MessageBox.Show(_resultData.MessageOnDb, "ERROR", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "ERROR", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+
+            return null;
+        }
+
         public DataTable SearchMCodeInMES(SettingProperty dataItem)
         {
             DataTable result = new DataTable();

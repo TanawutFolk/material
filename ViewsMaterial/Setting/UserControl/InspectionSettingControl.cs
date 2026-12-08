@@ -1,6 +1,5 @@
 ﻿using RawMat.Controllers;
 using RawMat.Property;
-using RawMat.Utilities;
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -293,7 +292,82 @@ namespace RawMat.ViewsMaterial.Setting
 
         private void btnExportInspection_Click(object sender, EventArgs e)
         {
-            GridExcelExporter.Export(dtgInspectionSetting, "Inspection Setting", this);
+            // ปุ่ม Search ยังโหลดไม่เสร็จ ตารางยังเป็นผลค้นหาชุดเก่า
+            if (_isLoadingData)
+            {
+                MessageBox.Show(this, "กำลังโหลดข้อมูล รอสักครู่แล้วกด Export อีกครั้ง", "Export",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            // Export ครบทุกรายละเอียดของ M-CODE ที่โชว์อยู่ในตาราง (ตามคำค้นและ Status ที่เลือกไว้)
+            InspectionSettingExport.Export(GetMCodesOnGrid(), this);
+        }
+
+        /// <summary>
+        /// Import ค่าตั้งจากไฟล์ ST-QA-ZZ5 Raw Material Receive Inspection List
+        /// แสดงหน้า Preview ให้เลือกรายการก่อน (เวอร์ชันทดลอง ยังไม่บันทึกลง DB)
+        /// </summary>
+        private void btnImportInspection_Click(object sender, EventArgs e)
+        {
+            string filePath;
+            using (var dialog = new OpenFileDialog
+            {
+                Title = "เลือกไฟล์ ST-QA-ZZ5 Raw Material Receive Inspection List",
+                Filter = "Excel Workbook (*.xlsx)|*.xlsx",
+                Multiselect = false
+            })
+            {
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                {
+                    return;
+                }
+
+                filePath = dialog.FileName;
+            }
+
+            ImportPreview preview;
+            Cursor previousCursor = Cursor.Current;
+
+            try
+            {
+                Cursor.Current = Cursors.WaitCursor;
+                preview = InspectionSettingImport.LoadPreview(filePath, this);
+            }
+            finally
+            {
+                Cursor.Current = previousCursor;
+            }
+
+            if (preview == null)
+            {
+                return;
+            }
+
+            using (var frm = new form.frmInspectionImportPreview(preview))
+            {
+                frm.ShowDialog(this);
+            }
+        }
+
+        private List<string> GetMCodesOnGrid()
+        {
+            var mCodes = new List<string>();
+
+            if (!dtgInspectionSetting.Columns.Contains(ColMCode))
+            {
+                return mCodes;
+            }
+
+            foreach (DataGridViewRow row in dtgInspectionSetting.Rows)
+            {
+                if (!row.IsNewRow)
+                {
+                    mCodes.Add(Convert.ToString(row.Cells[ColMCode].Value));
+                }
+            }
+
+            return mCodes;
         }
 
         private void btnAddNew_Click(object sender, EventArgs e)
