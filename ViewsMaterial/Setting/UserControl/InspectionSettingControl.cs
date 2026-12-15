@@ -24,6 +24,15 @@ namespace RawMat.ViewsMaterial.Setting
         private const string ColAppearanceCheck = "Appearance Check";
         private const string ColStatus = "Status";
 
+        // ค่าตั้งยังไม่ครบพอให้หน้าตรวจรับใช้ได้ (ดู SettingSQL.MissingSetupSql) ว่าง = ครบ
+        private const string ColMissingSetup = "Missing Setup";
+        private const string MissingSetupTip =
+            "ต้องไปเติมที่ Revise ก่อน หน้าตรวจรับถึงจะใช้ได้\n" +
+            "Regular Point / Dimension Point : เปิดเช็คแต่ยังไม่มีจุดวัด\n" +
+            "Function Method : เปิดเช็คแต่ยังไม่มีวิธีทดสอบ\n" +
+            "Cavity : Pc/Cavity หรือ Cavity ≥ n แต่ไม่มี Cavity , ชื่อ Cavity ไม่ครบ , Fix ที่มี Cavity\n" +
+            "Sampling : เปิดเช็คแต่ยังตั้งวิธีสุ่มไม่ครบ";
+
         private const string StatusActive = "1";
         private const string StatusInactive = "0";
 
@@ -35,6 +44,8 @@ namespace RawMat.ViewsMaterial.Setting
         private static readonly Color ActiveForeColor = Color.DarkGreen;
         private static readonly Color InactiveBackColor = Color.Orange;
         private static readonly Color InactiveForeColor = Color.FromArgb(255, 230, 200);
+        private static readonly Color MissingBackColor = Color.FromArgb(255, 236, 210);
+        private static readonly Color MissingForeColor = Color.FromArgb(170, 60, 0);
 
         private static readonly Dictionary<string, int> ColumnWidths = new Dictionary<string, int>
         {
@@ -47,7 +58,8 @@ namespace RawMat.ViewsMaterial.Setting
             { ColFunctionCheck,   125 },
             { ColDimensionCheck,  130 },
             { ColAppearanceCheck, 140 },
-            { ColStatus,          80  }
+            { ColStatus,          80  },
+            { ColMissingSetup,    240 }
         };
 
         private static readonly string[] CenterColumns =
@@ -58,6 +70,7 @@ namespace RawMat.ViewsMaterial.Setting
         };
 
         private int _statusColumnIndex = -1;
+        private int _missingColumnIndex = -1;
         private bool _gridConfigured;
         private bool _isLoadingData;
 
@@ -124,13 +137,15 @@ namespace RawMat.ViewsMaterial.Setting
 
             _isLoadingData = true;
             btnSearch.Enabled = false;
+            chkMissingSetup.Enabled = false;
 
             string searchMCode = txtMCodeSearch.Text.Trim();
             string searchStatus = Convert.ToString(cboStatus.SelectedValue);
+            bool missingOnly = chkMissingSetup.Checked;
 
             Cursor = Cursors.WaitCursor;
 
-            Task.Run(() => FetchData(searchMCode, searchStatus))
+            Task.Run(() => FetchData(searchMCode, searchStatus, missingOnly))
                 .ContinueWith(task =>
                 {
                     if (IsDisposed || Disposing) return;
@@ -151,17 +166,19 @@ namespace RawMat.ViewsMaterial.Setting
                     {
                         _isLoadingData = false;
                         btnSearch.Enabled = true;
+                        chkMissingSetup.Enabled = true;
                         Cursor = Cursors.Default;
                     }
                 }, TaskScheduler.FromCurrentSynchronizationContext());
         }
 
-        private DataTable FetchData(string searchMCode, string searchStatus)
+        private DataTable FetchData(string searchMCode, string searchStatus, bool missingOnly)
         {
             var filter = new SettingProperty
             {
                 Search_M_CODE = searchMCode,
-                Search_Status = searchStatus
+                Search_Status = searchStatus,
+                Search_Missing_Setup = missingOnly
             };
             return _controller.SearchInspectionSettingList(filter);
         }
@@ -198,6 +215,13 @@ namespace RawMat.ViewsMaterial.Setting
 
             DataGridViewColumn statusCol = FindColumn(ColStatus);
             _statusColumnIndex = statusCol?.Index ?? -1;
+
+            DataGridViewColumn missingCol = FindColumn(ColMissingSetup);
+            _missingColumnIndex = missingCol?.Index ?? -1;
+            if (missingCol != null)
+            {
+                missingCol.ToolTipText = MissingSetupTip;
+            }
         }
 
         private void EnsureEditButtonColumn()
@@ -221,6 +245,16 @@ namespace RawMat.ViewsMaterial.Setting
 
         private void OnCellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
+            if (e.RowIndex >= 0 && e.ColumnIndex == _missingColumnIndex && e.ColumnIndex >= 0)
+            {
+                if (!string.IsNullOrWhiteSpace(Convert.ToString(e.Value)))
+                {
+                    e.CellStyle.BackColor = MissingBackColor;
+                    e.CellStyle.ForeColor = MissingForeColor;
+                }
+                return;
+            }
+
             if (e.RowIndex < 0 || e.ColumnIndex != _statusColumnIndex)
                 return;
 
@@ -283,10 +317,19 @@ namespace RawMat.ViewsMaterial.Setting
 
         private void btnSearch_Click(object sender, EventArgs e) => LoadData();
 
+        private void chkMissingSetup_CheckedChanged(object sender, EventArgs e) => LoadData();
+
         private void btnClear_Click(object sender, EventArgs e)
         {
             txtMCodeSearch.Text = "";
             cboStatus.SelectedValue = "";
+
+            if (chkMissingSetup.Checked)
+            {
+                chkMissingSetup.Checked = false;   // CheckedChanged โหลดใหม่ให้แล้ว
+                return;
+            }
+
             LoadData();
         }
 
@@ -306,7 +349,7 @@ namespace RawMat.ViewsMaterial.Setting
 
         /// <summary>
         /// Import ค่าตั้งจากไฟล์ ST-QA-ZZ5 Raw Material Receive Inspection List
-        /// แสดงหน้า Preview ให้เลือกรายการก่อน (เวอร์ชันทดลอง ยังไม่บันทึกลง DB)
+        /// แสดงหน้า Preview ให้เลือกรายการก่อน บันทึกแล้วโหลดตารางใหม่
         /// </summary>
         private void btnImportInspection_Click(object sender, EventArgs e)
         {
@@ -346,7 +389,10 @@ namespace RawMat.ViewsMaterial.Setting
 
             using (var frm = new form.frmInspectionImportPreview(preview))
             {
-                frm.ShowDialog(this);
+                if (frm.ShowDialog(this) == DialogResult.OK)
+                {
+                    LoadData();
+                }
             }
         }
 

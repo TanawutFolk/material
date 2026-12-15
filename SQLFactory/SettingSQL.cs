@@ -131,17 +131,18 @@ namespace RawMat.SQLFactory
         {
             string mCodeSearch = dataItem == null ? "" : CleanSqlText(dataItem.Search_M_CODE);
             string statusSearch = dataItem == null ? "" : CleanSqlText(dataItem.Search_Status);
-            sql = @"
-                SELECT 
+            sql = $@"
+                SELECT
                     a.M_CODE AS `M Code`,
                     CASE WHEN a.Keep_Data_Need = 1 THEN 'Keep' ELSE 'No' END AS `Keep Data`,
                     CASE WHEN a.Packing_Check_Mode = 1 THEN 'Check' ELSE 'No' END AS `Packing Check`,
                     CASE WHEN a.Regular_Check_Need = 1 THEN 'Check' ELSE 'No' END AS `Regular Check`,
-                
+
                     CASE WHEN a.Function_Check_Need = 1 THEN 'Check' ELSE 'No' END AS `Function Check`,
                     CASE WHEN a.Dimension_Check_Need = 1 THEN 'Check' ELSE 'No' END AS `Dimension Check`,
                     CASE WHEN a.Appearance_Check_Need = 1 THEN 'Check' ELSE 'No' END AS `Appearance Check`,
-                    CASE WHEN IFNULL(a.INUSE, 1) = 1 THEN 'Active' ELSE 'InActive' END AS `Status`
+                    CASE WHEN IFNULL(a.INUSE, 1) = 1 THEN 'Active' ELSE 'InActive' END AS `Status`,
+                    {MissingSetupSql("a")} AS `Missing Setup`
                 FROM info_mat_inspection_list a
                 WHERE 1=1 ";
 
@@ -154,6 +155,74 @@ namespace RawMat.SQLFactory
             {
                 sql += $" AND IFNULL(a.INUSE, 1) = '{statusSearch}' ";
             }
+            if (dataItem != null && dataItem.Search_Missing_Setup)
+            {
+                sql += $" AND {MissingSetupSql("a")} <> '' ";
+            }
+            return sql;
+        }
+
+        // ─── ค่าตั้งครบพอให้หน้าตรวจรับใช้ได้ไหม (คอลัมน์ Missing Setup) ───────────────────
+        // กฎตามหน้าตรวจรับ (userControlSelectDimension.cs / userControlSelectRegular.cs ...)
+        //   Regular Point / Dimension Point : เปิดเช็คแต่ไม่มีจุดวัด หน้าตรวจไม่ให้เข้า
+        //   Function Method : เปิดเช็คแต่ไม่มีวิธีทดสอบและไม่มี Equipment ผู้ตรวจไม่รู้ว่าต้องทดสอบอะไร
+        //   Cavity : Pc/Cavity หรือ Sampling Table แบบ Cavity ≥ n แต่ไม่มี Cavity , ชื่อ Cavity น้อยกว่าจำนวน , Fix ที่มี Cavity
+        //   Sampling : เปิดเช็คแต่ยังไม่ได้ตั้งวิธีสุ่ม หรือตั้งไม่ครบ
+        // หน้า Preview ของ Import คาดค่าล่วงหน้าด้วยกฎเดียวกัน (InspectionSettingImport.PredictMissing) แก้ต้องแก้คู่กัน
+        // รหัส Sampling_Type ตาม info_sampling_type : 1 All , 2 Fix , 3 Sampling Table , 4 Pc/Cavity , 5 % Lot Size
+        private static string MissingSetupSql(string a)
+        {
+            var samplingBad = new List<string>();
+            var cavityBad = new List<string>();
+
+            foreach (var (_, table, needColumn) in ExportSamplingTables)
+            {
+                samplingBad.Add($@"({a}.{needColumn} = 1 AND NOT EXISTS (
+                        SELECT 1 FROM {table} s WHERE s.M_Code = {a}.M_CODE
+                          AND (s.Sampling_Type = 1
+                               OR (s.Sampling_Type = 3 AND s.Strictness_Type > 0 AND s.Strictness_Level > 0)
+                               OR (s.Sampling_Type IN (2, 4, 5) AND s.Sampling_Qty > 0))))");
+
+                cavityBad.Add($@"({a}.{needColumn} = 1 AND EXISTS (
+                        SELECT 1 FROM {table} s WHERE s.M_Code = {a}.M_CODE
+                          AND ((IFNULL(s.Cavity_Qty, 0) = 0 AND (s.Sampling_Type = 4 OR (s.Sampling_Type = 3 AND s.Sampling_Qty > 0)))
+                               OR (s.Sampling_Type = 2 AND s.Cavity_Qty > 0)
+                               OR (s.Cavity_Qty > 0 AND IF(TRIM(IFNULL(s.Cavity_Name, '')) = '', 0,
+                                       CHAR_LENGTH(s.Cavity_Name) - CHAR_LENGTH(REPLACE(s.Cavity_Name, ',', '')) + 1) < s.Cavity_Qty))))");
+            }
+
+            return $@"CONCAT_WS(', ',
+                    CASE WHEN {a}.Regular_Check_Need = 1
+                          AND NOT EXISTS (SELECT 1 FROM info_regular_equipment e WHERE e.M_CODE = {a}.M_CODE) THEN 'Regular Point' END,
+                    CASE WHEN {a}.Function_Check_Need = 1
+                          AND NOT EXISTS (SELECT 1 FROM info_function_check_method m WHERE m.M_CODE = {a}.M_CODE AND m.INUSE = 1)
+                          AND NOT EXISTS (SELECT 1 FROM info_function_equipment e WHERE e.M_CODE = {a}.M_CODE) THEN 'Function Method' END,
+                    CASE WHEN {a}.Dimension_Check_Need = 1
+                          AND NOT EXISTS (SELECT 1 FROM info_dimension_equipment e WHERE e.M_CODE = {a}.M_CODE) THEN 'Dimension Point' END,
+                    CASE WHEN {string.Join(" OR ", cavityBad)} THEN 'Cavity' END,
+                    CASE WHEN {string.Join(" OR ", samplingBad)} THEN 'Sampling' END)";
+        }
+
+        /// <summary>
+        /// ให้หน้า Import ใช้ : 1 แถว = 1 M-CODE ที่มีในโปรแกรม
+        /// Packing_Check_Mode ดิบ (1 Check , 2 Print , 0/NULL ไม่เช็ค) + มีจุดวัด/วิธีทดสอบไหม (ไม่สนว่าเปิดเช็คอยู่ไหม) + Missing Setup ตอนนี้
+        /// </summary>
+        public string SearchInspectionSetupStatus(SettingProperty dataItem)
+        {
+            sql = $@"
+                SELECT
+                    a.M_CODE,
+                    IFNULL(a.INUSE, 1) AS INUSE,
+                    IFNULL(a.Packing_Check_Mode, 0) AS PACKING_MODE,
+                    EXISTS (SELECT 1 FROM info_regular_equipment e WHERE e.M_CODE = a.M_CODE) AS HAS_REG_POINT,
+                    EXISTS (SELECT 1 FROM info_dimension_equipment e WHERE e.M_CODE = a.M_CODE) AS HAS_DIM_POINT,
+                    (EXISTS (SELECT 1 FROM info_function_check_method m WHERE m.M_CODE = a.M_CODE AND m.INUSE = 1)
+                     OR EXISTS (SELECT 1 FROM info_function_equipment e WHERE e.M_CODE = a.M_CODE)) AS HAS_FUNC_METHOD,
+                    {MissingSetupSql("a")} AS MISSING_SETUP
+                FROM info_mat_inspection_list a
+                WHERE a.M_CODE IN ({ToSqlInList(dataItem?.Export_M_CODE_List)})
+                ORDER BY a.M_CODE;";
+
             return sql;
         }
 
@@ -317,6 +386,103 @@ namespace RawMat.SQLFactory
             return sql;
         }
 
+        /// <summary>
+        /// คำสั่งบันทึกค่าที่เลือกจากหน้า Import (รันใน transaction เดียวด้วย UpdateBySqlList)
+        /// - M-CODE ใหม่ : สร้างแบบ Active , Packing = Check , ขั้นตรวจปิดหมด (รายการถัดไปของตัวนั้นค่อยเปิดตามไฟล์)
+        ///   แถววิธีสุ่ม Regular / Dimension / Appearance สร้างเปล่าไว้เหมือนหน้า Add New
+        /// - Status : แก้ INUSE (ใช้ปรับ M-CODE ที่ไม่มีในไฟล์เป็น InActive)
+        /// - Keep Data : แก้ Keep_Data_Need
+        /// - Packing : เปิดเป็น Check เฉพาะตัวที่ยังไม่เช็ค (ตัวที่ตั้งเป็น Print = 2 ไม่แตะ)
+        /// - ปิดขั้นตรวจ : ตั้ง *_Check_Need = 0 อย่างเดียว ไม่ลบแถววิธีสุ่ม/จุดวัด เปิดกลับมาค่าเดิมยังอยู่
+        /// - เปิด/แก้ขั้นตรวจ : ตั้ง *_Check_Need = 1 แล้วแก้เฉพาะ Sampling_Type / Qty / Strictness
+        ///   ถ้ายังไม่มีแถวค่อยสร้าง โดยใช้ Cavity ที่ส่งมา (ถ้ามีแถวแล้ว Cavity เดิมไม่ถูกแตะ)
+        ///   ยกเว้น Fix : ล้าง Cavity ของขั้นนั้นเป็น 0 เพราะหน้าตรวจรับไม่ยอมให้ Fix มี Cavity
+        /// </summary>
+        public List<string> BuildImportInspectionSettingSql(SettingProperty dataItem)
+        {
+            var sqlList = new List<string>();
+
+            foreach (InspectionImportItem item in dataItem?.Import_Items ?? new List<InspectionImportItem>())
+            {
+                string mCode = CleanSqlText(item.M_CODE);
+
+                if (string.IsNullOrEmpty(mCode))
+                {
+                    throw new ArgumentException("Import item ไม่มี M_CODE");
+                }
+
+                if (item.Target == InspectionImportItem.TargetNewMCode)
+                {
+                    // ถ้ามีคนเพิ่ม M-CODE นี้ไปก่อนแล้ว จะไม่สร้างซ้ำ (หน้า Import เช็คก่อนบันทึกอีกชั้น)
+                    sqlList.Add($@"
+                        INSERT INTO info_mat_inspection_list
+                            (M_CODE, Keep_Data_Need, Regular_Check_Need, Packing_Check_Mode, Function_Check_Need, Dimension_Check_Need, Appearance_Check_Need, INUSE)
+                        SELECT '{mCode}', {(item.Need ? 1 : 0)}, 0, 1, 0, 0, 0, 1 FROM DUAL
+                        WHERE NOT EXISTS (SELECT 1 FROM info_mat_inspection_list WHERE M_CODE = '{mCode}');");
+
+                    foreach (string samplingTable in new[] { "info_regular_sampling", "info_dimension_sampling", "info_appearance_sampling" })
+                    {
+                        sqlList.Add($@"
+                            INSERT INTO {samplingTable} (M_Code, Cavity_Qty, Sampling_Type, Sampling_Qty, Strictness_Type, Strictness_Level, Cavity_Name)
+                            VALUES ('{mCode}', 0, 0, 0, 0, 0, NULL)
+                            ON DUPLICATE KEY UPDATE M_Code = M_Code;");
+                    }
+                    continue;
+                }
+
+                if (item.Target == InspectionImportItem.TargetPacking)
+                {
+                    sqlList.Add($"UPDATE info_mat_inspection_list SET Packing_Check_Mode = 1 WHERE M_CODE = '{mCode}' AND IFNULL(Packing_Check_Mode, 0) = 0;");
+                    continue;
+                }
+
+                if (item.Target == InspectionImportItem.TargetStatus)
+                {
+                    sqlList.Add($"UPDATE info_mat_inspection_list SET INUSE = {(item.Need ? 1 : 0)} WHERE M_CODE = '{mCode}';");
+                    continue;
+                }
+
+                if (item.Target == InspectionImportItem.TargetKeepData)
+                {
+                    sqlList.Add($"UPDATE info_mat_inspection_list SET Keep_Data_Need = {(item.Need ? 1 : 0)} WHERE M_CODE = '{mCode}';");
+                    continue;
+                }
+
+                var (table, needColumn) = ImportCheckTable(item.Target);
+
+                sqlList.Add($"UPDATE info_mat_inspection_list SET {needColumn} = {(item.Need ? 1 : 0)} WHERE M_CODE = '{mCode}';");
+
+                if (!item.Need)
+                {
+                    continue;
+                }
+
+                int cavityQty = item.Clear_Cavity ? 0 : item.Cavity_Qty;
+                string cavityName = item.Clear_Cavity ? "NULL" : ToSqlTextOrNull(item.Cavity_Name);
+                string clearCavity = item.Clear_Cavity ? ", Cavity_Qty = 0, Cavity_Name = NULL" : string.Empty;
+
+                sqlList.Add($@"
+                    INSERT INTO {table} (M_Code, Cavity_Qty, Sampling_Type, Sampling_Qty, Strictness_Type, Strictness_Level, Cavity_Name)
+                    VALUES ('{mCode}', {cavityQty}, {item.Sampling_Type}, {item.Sampling_Qty}, {item.Strictness_Type}, {item.Strictness_Level}, {cavityName})
+                    ON DUPLICATE KEY UPDATE Sampling_Type = VALUES(Sampling_Type), Sampling_Qty = VALUES(Sampling_Qty),
+                                            Strictness_Type = VALUES(Strictness_Type), Strictness_Level = VALUES(Strictness_Level){clearCavity};");
+            }
+
+            return sqlList;
+        }
+
+        private static (string Table, string NeedColumn) ImportCheckTable(string target)
+        {
+            switch (target)
+            {
+                case InspectionImportItem.TargetRegular: return ("info_regular_sampling", "Regular_Check_Need");
+                case InspectionImportItem.TargetFunction: return ("info_function_sampling", "Function_Check_Need");
+                case InspectionImportItem.TargetDimension: return ("info_dimension_sampling", "Dimension_Check_Need");
+                case InspectionImportItem.TargetAppearance: return ("info_appearance_sampling", "Appearance_Check_Need");
+                default: throw new ArgumentException("Import item Target ไม่รู้จัก : " + target);
+            }
+        }
+
         public string SearchMCodeInMES(SettingProperty dataItem)
         {
             sql = @"
@@ -332,6 +498,18 @@ namespace RawMat.SQLFactory
             ";
 
             sql = sql.Replace("dataItem.M_CODE", CleanSqlText(dataItem.M_CODE));
+
+            return sql;
+        }
+
+        /// <summary>เหมือน SearchMCodeInMES (เช็คตอน Add New) แต่ทีเดียวหลายตัว ใช้กับ M-CODE ใหม่จากไฟล์ Import</summary>
+        public string SearchMCodesInMES(SettingProperty dataItem)
+        {
+            sql = $@"
+                SELECT b.ITEM_CODE_FOR_SUPPORT_MES AS M_CODE
+                FROM item_manufacturing b
+                JOIN vendor c ON b.VENDOR_ID = c.VENDOR_ID
+                WHERE b.ITEM_CODE_FOR_SUPPORT_MES IN ({ToSqlInList(dataItem?.Export_M_CODE_List)});";
 
             return sql;
         }

@@ -80,6 +80,22 @@ namespace RawMat.Services
             return _resultData;
         }
 
+        public OutputOnDbProperty SearchInspectionSetupStatus(SettingProperty dataItem)
+        {
+            strConnection = ConfigurationManager.ConnectionStrings["ConnectionStrMysqlQA"].ConnectionString;
+            sql = sqlFactory.SearchInspectionSetupStatus(dataItem);
+            _resultData = base.SearchBySql(sql);
+            return _resultData;
+        }
+
+        public OutputOnDbProperty SearchMCodesInMES(SettingProperty dataItem)
+        {
+            strConnection = ConfigurationManager.ConnectionStrings["ConnectionStrMysqlMES"].ConnectionString;
+            sql = sqlFactory.SearchMCodesInMES(dataItem);
+            _resultData = base.SearchBySql(sql);
+            return _resultData;
+        }
+
         public OutputOnDbProperty SearchMCodeInMES(SettingProperty dataItem)
         {
             strConnection = ConfigurationManager.ConnectionStrings["ConnectionStrMysqlMES"].ConnectionString;
@@ -109,6 +125,14 @@ namespace RawMat.Services
             strConnection = ConfigurationManager.ConnectionStrings["ConnectionStrMysqlQA"].ConnectionString;
             sql = sqlFactory.UpdateInspectionSetting(dataItem);
             _resultData = base.UpdateBySql(sql);
+            return _resultData;
+        }
+
+        /// <summary>บันทึกค่าที่เลือกจากหน้า Import ทั้งชุดใน transaction เดียว พังคำสั่งไหน rollback ทั้งหมด</summary>
+        public OutputOnDbProperty SaveInspectionSettingImport(SettingProperty dataItem)
+        {
+            strConnection = ConfigurationManager.ConnectionStrings["ConnectionStrMysqlQA"].ConnectionString;
+            _resultData = base.UpdateBySqlList(sqlFactory.BuildImportInspectionSettingSql(dataItem));
             return _resultData;
         }
 

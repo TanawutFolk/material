@@ -34,6 +34,7 @@
             this.dtgInspectionSetting = new Bunifu.Framework.UI.BunifuCustomDataGrid();
             this.btnExportInspection = new Bunifu.Framework.UI.BunifuFlatButton();
             this.btnImportInspection = new Bunifu.Framework.UI.BunifuFlatButton();
+            this.chkMissingSetup = new System.Windows.Forms.CheckBox();
             this.panel1.SuspendLayout();
             this.panel2.SuspendLayout();
             this.panel3.SuspendLayout();
@@ -65,6 +66,7 @@
             // panel2
             // 
             this.panel2.BackColor = System.Drawing.Color.White;
+            this.panel2.Controls.Add(this.chkMissingSetup);
             this.panel2.Controls.Add(this.btnImportInspection);
             this.panel2.Controls.Add(this.btnExportInspection);
             this.panel2.Controls.Add(this.label3);
@@ -351,6 +353,20 @@
             this.btnImportInspection.TextFont = new System.Drawing.Font("Microsoft YaHei", 12F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
             this.btnImportInspection.Click += new System.EventHandler(this.btnImportInspection_Click);
             //
+            // chkMissingSetup
+            //
+            this.chkMissingSetup.AutoSize = true;
+            this.chkMissingSetup.BackColor = System.Drawing.Color.White;
+            this.chkMissingSetup.Font = new System.Drawing.Font("Microsoft YaHei", 10.8F, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
+            this.chkMissingSetup.ForeColor = System.Drawing.Color.FromArgb(((int)(((byte)(204)))), ((int)(((byte)(102)))), ((int)(((byte)(0)))));
+            this.chkMissingSetup.Location = new System.Drawing.Point(519, 10);
+            this.chkMissingSetup.Name = "chkMissingSetup";
+            this.chkMissingSetup.Size = new System.Drawing.Size(132, 24);
+            this.chkMissingSetup.TabIndex = 9;
+            this.chkMissingSetup.Text = "Missing Setup";
+            this.chkMissingSetup.UseVisualStyleBackColor = false;
+            this.chkMissingSetup.CheckedChanged += new System.EventHandler(this.chkMissingSetup_CheckedChanged);
+            //
             // InspectionSettingControl
             // 
             this.AutoScaleDimensions = new System.Drawing.SizeF(6F, 13F);
@@ -387,5 +403,6 @@
         private Bunifu.Framework.UI.BunifuCustomDataGrid dtgInspectionSetting;
         private Bunifu.Framework.UI.BunifuFlatButton btnExportInspection;
         private Bunifu.Framework.UI.BunifuFlatButton btnImportInspection;
+        private System.Windows.Forms.CheckBox chkMissingSetup;
     }
 }

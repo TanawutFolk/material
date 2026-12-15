@@ -408,7 +408,10 @@ namespace RawMat.ViewsMaterial.DimensionCheck
                     propQA.dtDimEq = conQA.DimensionEquipment(propQA);
                     if (propQA.dtDimEq == null || propQA.dtDimEq.Rows.Count == 0)
                     {
-                        MessageBox.Show("ไม่พบ Dimension Equipment/Checkpoint ของ M-CODE : " + propQA.M_CODE);
+                        // M-CODE ที่ Import มาหรือเพิ่งเปิดเช็ค Dimension อาจยังไม่มีจุดวัด บอกผู้ตรวจว่าต้องแจ้งใคร
+                        MessageBox.Show("M-CODE : " + propQA.M_CODE + " ยังไม่ได้ตั้งจุดวัด Dimension" + Environment.NewLine +
+                                        "แจ้ง QA เติมที่ Setting > Inspection Setting > Revise แล้วค่อยเข้ามาตรวจอีกครั้ง",
+                                        "Dimension", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                         return;
                     }
 

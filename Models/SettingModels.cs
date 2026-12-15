@@ -39,6 +39,18 @@ namespace RawMat.Models
             return resultData;
         }
 
+        public OutputOnDbProperty SearchInspectionSetupStatus(SettingProperty dataItem)
+        {
+            resultData = services.SearchInspectionSetupStatus(dataItem);
+            return resultData;
+        }
+
+        public OutputOnDbProperty SearchMCodesInMES(SettingProperty dataItem)
+        {
+            resultData = services.SearchMCodesInMES(dataItem);
+            return resultData;
+        }
+
         public OutputOnDbProperty SearchMCodeInMES(SettingProperty dataItem)
         {
             resultData = services.SearchMCodeInMES(dataItem);
@@ -60,6 +72,12 @@ namespace RawMat.Models
         public OutputOnDbProperty UpdateInspectionSetting(SettingProperty dataItem)
         {
             resultData = services.UpdateInspectionSetting(dataItem);
+            return resultData;
+        }
+
+        public OutputOnDbProperty SaveInspectionSettingImport(SettingProperty dataItem)
+        {
+            resultData = services.SaveInspectionSettingImport(dataItem);
             return resultData;
         }
         // --- เพิ่มโค้ดส่วนนี้ต่อท้ายก่อนปิดปีกกาของคลาส SettingModels ---

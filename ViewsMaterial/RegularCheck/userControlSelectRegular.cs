@@ -364,6 +364,16 @@ namespace RawMat.ViewsMaterial.RegularCheck
                         return;
                     }
 
+                    // ไม่มีจุดวัด เข้าไปก็กด Save ไม่ได้ ("ยังไม่พบ data ที่จะทำการ Regular") บอกตั้งแต่ตอนเลือกใบ
+                    // เช็คก่อนจองใบ (InsertReportActive) ข้างล่าง ใบจึงไม่ค้างสถานะ Working
+                    if (propQA.dtRegEq.Rows.Count == 0)
+                    {
+                        MessageBox.Show("M-CODE : " + propQA.M_CODE + " ยังไม่ได้ตั้งจุดวัด Regular" + Environment.NewLine +
+                                        "แจ้ง QA เติมที่ Setting > Inspection Setting > Revise แล้วค่อยเข้ามาตรวจอีกครั้ง",
+                                        "Regular", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    }
+
                     if (!propQA.dtRegEq.Columns.Contains("VALUE"))
                     {
                         propQA.dtRegEq.Columns.Add("VALUE", typeof(string));

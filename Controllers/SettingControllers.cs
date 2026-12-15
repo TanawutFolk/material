@@ -86,6 +86,18 @@ namespace RawMat.Controllers
             return SearchOrShowError(() => _model.SearchFunctionCheckMethodExport(dataItem));
         }
 
+        /// <summary>Packing / มีจุดวัด-วิธีทดสอบไหม / Missing Setup ของ M-CODE ใน Export_M_CODE_List (ใช้ในหน้า Import)</summary>
+        public DataTable SearchInspectionSetupStatus(SettingProperty dataItem)
+        {
+            return SearchOrShowError(() => _model.SearchInspectionSetupStatus(dataItem));
+        }
+
+        /// <summary>M-CODE ใน Export_M_CODE_List ตัวที่มีใน MES (คืนเฉพาะตัวที่เจอ)</summary>
+        public DataTable SearchMCodesInMES(SettingProperty dataItem)
+        {
+            return SearchOrShowError(() => _model.SearchMCodesInMES(dataItem));
+        }
+
         /// <summary>เหมือนเมธอด Search อื่นในคลาสนี้ : ไม่สำเร็จแจ้ง error แล้วคืน null</summary>
         private DataTable SearchOrShowError(Func<OutputOnDbProperty> search)
         {
@@ -242,6 +254,28 @@ namespace RawMat.Controllers
             return bl;
         }
         // --- เพิ่มโค้ดส่วนนี้ต่อท้ายก่อนปิดปีกกาของคลาส SettingControllers ---
+
+        /// <summary>บันทึกค่าที่เลือกจากหน้า Import ไม่สำเร็จแจ้ง error แล้วคืน false (DB ถูก rollback ทั้งชุด)</summary>
+        public bool SaveInspectionSettingImport(SettingProperty dataItem)
+        {
+            try
+            {
+                _resultData = _model.SaveInspectionSettingImport(dataItem);
+
+                if (_resultData.StatusOnDb == true)
+                {
+                    return true;
+                }
+
+                MessageBox.Show(_resultData.MessageOnDb, "ERROR", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "ERROR", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+
+            return false;
+        }
 
         public DataTable GetSamplingTypeList()
         {
