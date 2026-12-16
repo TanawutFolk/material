@@ -359,7 +359,16 @@ namespace RawMat.ViewsMaterial.RegularCheck
             // แล้วให้ FitToPagesWide ย่อทั้งหน้าลง A4 แผ่นเดียว (QA เลือกแบบนี้ 2026-09-17)
             // แทนการตัดทุก 5 ชิ้นเป็นหน้า 2 ซึ่งวาดหัวฟอร์ม/รูป/ช่อง Approve ซ้ำ และ stamp ลงได้แค่หน้าแรก
             // ต่ำกว่าหรือเท่ากับ 5 ชิ้น หน้าตาเท่าฟอร์มกระดาษเดิมทุกประการ
-            int sampleSlots = Math.Max(AutoReportBaseSamples, sampleNos.Count);
+            // SHIN005-01 แต่ละจุดวัดแค่ครึ่งหนึ่งของชิ้นทั้งหมด จึงนับเฉพาะชิ้นที่วัดจุดนั้นจริง (ดู GetRowSampleNos)
+            bool isSplitPiece = IsSplitPieceReport(dataItem);
+            int samplesPerRow = isSplitPiece
+                ? data.AsEnumerable()
+                    .GroupBy(row => GetString(row, "POINT_ORDER"))
+                    .Select(group => GetRowSampleNos(group, sampleNos, true).Count)
+                    .DefaultIfEmpty(0)
+                    .Max()
+                : sampleNos.Count;
+            int sampleSlots = Math.Max(AutoReportBaseSamples, samplesPerRow);
             int lastColumn = AutoReportLastColumn + ((sampleSlots - AutoReportBaseSamples) * AutoReportSampleColumns);
 
             ApplyAutoReportColumnLayout(sheet, lastColumn);
@@ -368,6 +377,7 @@ namespace RawMat.ViewsMaterial.RegularCheck
                 dataItem,
                 data,
                 sampleNos,
+                isSplitPiece,
                 sampleSlots,
                 lastColumn,
                 AutoReportStartRow,
@@ -379,6 +389,33 @@ namespace RawMat.ViewsMaterial.RegularCheck
                 lastColumn,
                 AutoReportStartRow,
                 AutoReportStartColumn);
+        }
+
+        private static bool IsSplitPieceReport(QAdataProperty dataItem)
+        {
+            return string.Equals(
+                dataItem?.M_CODE?.Trim(),
+                userControlRegular.SplitPieceMCode,
+                StringComparison.OrdinalIgnoreCase);
+        }
+
+        // เลขชิ้นที่จะวางลงคู่ Cavity No | Actual ของแถวนี้ เรียงจากซ้ายไปขวา
+        // SHIN005-01 : จุด 1-9 วัดจากชิ้นผ่าแนวตั้ง จุด 10-13 วัดจากชิ้นผ่าแนวนอน (คนละเลขชิ้น)
+        //              เอาเฉพาะชิ้นที่วัดจุดนั้นจริง 4 แถวท้ายจะได้ชิดซ้ายเหมือนแถวอื่น
+        // M-Code อื่น : คืนชุดเดิมทั้งใบ คอลัมน์เดียวกัน = ชิ้นเดียวกันทุกแถว
+        private static System.Collections.Generic.List<string> GetRowSampleNos(
+            System.Collections.Generic.IEnumerable<DataRow> pointRows,
+            System.Collections.Generic.List<string> sampleNos,
+            bool isSplitPiece)
+        {
+            if (!isSplitPiece || pointRows == null)
+            {
+                return sampleNos;
+            }
+
+            return sampleNos
+                .Where(sampleNo => pointRows.Any(row => GetString(row, "SAMPLING_NO") == sampleNo))
+                .ToList();
         }
 
         private static void ApplyPageSetup(
@@ -510,7 +547,7 @@ namespace RawMat.ViewsMaterial.RegularCheck
             }
         }
 
-        private static void BuildReportPage(Excel.Worksheet sheet, QAdataProperty dataItem, DataTable data, System.Collections.Generic.List<string> sampleNos, int sampleSlots, int lastColumn, int topRow, string referenceText, string imagePath)
+        private static void BuildReportPage(Excel.Worksheet sheet, QAdataProperty dataItem, DataTable data, System.Collections.Generic.List<string> sampleNos, bool isSplitPiece, int sampleSlots, int lastColumn, int topRow, string referenceText, string imagePath)
         {
             int imageTop = topRow + 9;
             int tableTop = topRow + 26;
@@ -557,7 +594,7 @@ namespace RawMat.ViewsMaterial.RegularCheck
             Merge(sheet, imageTop + 1, 2, tableTop - 1, lastColumn, string.Empty);
             AddReportImage(sheet, imagePath, imageTop + 1, 2, tableTop - 1, lastColumn);
 
-            BuildAutoReportTable(sheet, data, sampleNos, sampleSlots, tableTop, lastColumn);
+            BuildAutoReportTable(sheet, data, sampleNos, isSplitPiece, sampleSlots, tableTop, lastColumn);
 
             Excel.Range pageBorder = sheet.Range[
                 sheet.Cells[topRow, AutoReportStartColumn],
@@ -988,7 +1025,7 @@ namespace RawMat.ViewsMaterial.RegularCheck
             MessageBox.Show(message.ToString(), "Excel Debug", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
-        private static void BuildAutoReportTable(Excel.Worksheet sheet, DataTable data, System.Collections.Generic.List<string> sampleNos, int sampleSlots, int tableTop, int lastColumn)
+        private static void BuildAutoReportTable(Excel.Worksheet sheet, DataTable data, System.Collections.Generic.List<string> sampleNos, bool isSplitPiece, int sampleSlots, int tableTop, int lastColumn)
         {
             SetMergedHeader(sheet, tableTop, 2, 4, "Point", Color.LightBlue, Color.Black);
             SetMergedHeader(sheet, tableTop, 5, 6, "Min", Color.LightBlue, Color.Black);
@@ -1015,6 +1052,7 @@ namespace RawMat.ViewsMaterial.RegularCheck
                 int rowIndex = tableTop + 1 + rowOffset;
                 var pointGroup = rowOffset < points.Count ? points[rowOffset] : null;
                 DataRow point = pointGroup?.First();
+                var rowSampleNos = GetRowSampleNos(pointGroup, sampleNos, isSplitPiece);
 
                 Merge(sheet, rowIndex, 2, rowIndex, 4, GetString(point, "POINT_NAME"));
                 Merge(sheet, rowIndex, 5, rowIndex, 6, NumberDisplay.Trim(GetString(point, "CRITERIA_MIN")));
@@ -1026,9 +1064,9 @@ namespace RawMat.ViewsMaterial.RegularCheck
                 {
                     int col = 11 + (i * AutoReportSampleColumns);
                     DataRow sampleRow = null;
-                    if (pointGroup != null && i < sampleNos.Count)
+                    if (pointGroup != null && i < rowSampleNos.Count)
                     {
-                        sampleRow = pointGroup.FirstOrDefault(row => GetString(row, "SAMPLING_NO") == sampleNos[i]);
+                        sampleRow = pointGroup.FirstOrDefault(row => GetString(row, "SAMPLING_NO") == rowSampleNos[i]);
                     }
 
                     Merge(sheet, rowIndex, col, rowIndex, col + 1, GetString(sampleRow, "CAVITY_NAME"));
