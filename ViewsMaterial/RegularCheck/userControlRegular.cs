@@ -1076,7 +1076,8 @@ namespace RawMat.ViewsMaterial.RegularCheck
         // ปกติ cavity ละ 1 คู่ แต่ lot ที่มาไม่ครบทุก cavity ให้กรอก 0 แล้วเพิ่มคู่ที่ cavity อื่นแทน
         // ลำดับจุดอ้างอิง DatabaseScripts/20260826_fix_shin005_01_regular_points.sql
         // มี M-Code เดียวที่วัดแบบนี้ จึงผูกไว้ตรงนี้แทนการเพิ่มคอลัมน์ใน master
-        private const string SplitPieceMCode = "SHIN005-01";
+        // internal เพราะ ExportExcell ใช้ตัดสินใจจัดคอลัมน์ในใบรายงานด้วย
+        internal const string SplitPieceMCode = "SHIN005-01";
         private const int SplitPiecesPerSet = 2;
         private const int SplitPieceFirstPieceLastPoint = 9;
 
