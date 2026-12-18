@@ -45,6 +45,12 @@ namespace RawMat.ViewsMaterial.Setting
             SetActiveButton(btnNgModeSetting);
         }
 
+        private void ShowMonitorSetting()
+        {
+            ShowContent(new RawMat.ViewsMaterial.Setting.UserControl.MonitorSettingControl());
+            SetActiveButton(btnMonitorSetting);
+        }
+
         private void ShowContent(System.Windows.Forms.UserControl control)
         {
             pn_Content.SuspendLayout();
@@ -85,5 +91,6 @@ namespace RawMat.ViewsMaterial.Setting
         private void btn_EmployeeSetting_Click(object sender, EventArgs e) => ShowEmployeeSetting();
         private void btnEquipmentSetting_Click(object sender, EventArgs e) => ShowEquipmentSetting();
         private void btnNgModeSetting_Click(object sender, EventArgs e) => ShowNgModeSetting();
+        private void btnMonitorSetting_Click(object sender, EventArgs e) => ShowMonitorSetting();
     }
 }

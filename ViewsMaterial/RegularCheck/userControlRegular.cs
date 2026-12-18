@@ -356,6 +356,14 @@ namespace RawMat.ViewsMaterial.RegularCheck
 
             try
             {
+                // ยึดสถานะในใบ (ตัดสินตอนออกใบ) ไม่ใช่ Setting ปัจจุบัน : ดู B08Export.StepNeeded
+                DataRow header = RawMat.ViewsMaterial.ReceiveWH.B08Export.LoadReportHeader(conQA, propQA.Report_No);
+                if (header != null)
+                {
+                    return !NextSteps.Any(step => RawMat.ViewsMaterial.ReceiveWH.B08Export.StepNeeded(header, step.Status, step.Need));
+                }
+
+                // หาใบไม่เจอ : ใช้ Setting แบบเดิม
                 return conQA.NeedKeepData(propQA) != 1
                     && conQA.NeedFunctionCheck(propQA) != 1
                     && conQA.NeedDimensionCheck(propQA) != 1
@@ -367,10 +375,43 @@ namespace RawMat.ViewsMaterial.RegularCheck
             }
         }
 
+        // ขั้นหลัง Regular เรียงตามลำดับงาน : คอลัมน์สถานะในใบ , คอลัมน์ Need ใน Setting (ใช้เมื่อใบปิดแล้ว)
+        private static readonly (string Status, string Need)[] NextSteps =
+        {
+            ("Inspection_Data_Check", "Keep_Data_Need"),
+            ("Function_Check", "Function_Check_Need"),
+            ("Dimension_Check", "Dimension_Check_Need"),
+            ("Appearance_Check", "Appearance_Check_Need")
+        };
+
         private bool OpenNextProcessAfterRegular()
         {
             try
             {
+                // ยึดสถานะในใบ (ตัดสินตอนออกใบ) ไม่ใช่ Setting ปัจจุบัน : ดู B08Export.StepNeeded
+                // เปิดขั้นแรกที่ใบต้องตรวจเป็น Unfinished (8) เหมือนเดิม แต่ไม่เขียนทับขั้นที่เริ่ม/ตรวจไปแล้ว
+                // (เช่น ไม่เก็บ Data แล้วตรวจ Function ก่อน Regular : เดิมผล Function จะถูกเขียนทับเป็น 8)
+                DataRow header = RawMat.ViewsMaterial.ReceiveWH.B08Export.LoadReportHeader(conQA, propQA.Report_No);
+                if (header != null)
+                {
+                    foreach (var step in NextSteps)
+                    {
+                        if (!RawMat.ViewsMaterial.ReceiveWH.B08Export.StepNeeded(header, step.Status, step.Need))
+                        {
+                            continue;
+                        }
+
+                        string current = RawMat.ViewsMaterial.ReceiveWH.B08Export.StepStatus(header, step.Status);
+                        if (current.Length == 0 || current == ((int)ProcStatus.Unfinished).ToString())
+                        {
+                            return UpdateNextProcessStatus(step.Status, ProcStatus.Unfinished);
+                        }
+                    }
+
+                    return true;
+                }
+
+                // หาใบไม่เจอ : ใช้ Setting แบบเดิม
                 if (conQA.NeedKeepData(propQA) == 1)
                 {
                     return UpdateNextProcessStatus("Inspection_Data_Check", ProcStatus.Unfinished);

@@ -228,6 +228,7 @@
     <Compile Include="Services\PronesServices.cs" />
     <Compile Include="Services\QAdataServices.cs" />
     <Compile Include="Services\SettingServices.cs" />
+    <Compile Include="Services\MonitorServices.cs" />
     <Compile Include="SQLFactory\EmployeeSQL.cs" />
     <Compile Include="SQLFactory\PronessSQL.cs" />
     <Compile Include="SQLFactory\QAdataSQL.cs" />
@@ -245,6 +246,7 @@
     <Compile Include="Utilities\IParent.cs" />
     <Compile Include="Utilities\MqttManager.cs" />
     <Compile Include="Utilities\MutexManager.cs" />
+    <Compile Include="Utilities\MonitorCounter.cs" />
     <Compile Include="Utilities\NavigationService.cs" />
     <Compile Include="Utilities\NetworkInfoCls.cs" />
     <Compile Include="Utilities\NgModeHelper.cs" />
@@ -498,6 +500,9 @@
     <Compile Include="ViewsMaterial\Main\userControlSearch.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="ViewsMaterial\Main\frmMonitorDetail.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="ViewsMaterial\Main\userControlSearch.Designer.cs">
       <DependentUpon>userControlSearch.cs</DependentUpon>
     </Compile>
@@ -576,6 +581,12 @@
     <Compile Include="ViewsMaterial\Setting\form\frmMCodeInspectionSetting.Designer.cs">
       <DependentUpon>frmMCodeInspectionSetting.cs</DependentUpon>
     </Compile>
+    <Compile Include="ViewsMaterial\Setting\form\frmMonitorInspectionSetting.cs">
+      <SubType>Form</SubType>
+    </Compile>
+    <Compile Include="ViewsMaterial\Setting\form\frmMonitorInspectionSetting.Designer.cs">
+      <DependentUpon>frmMonitorInspectionSetting.cs</DependentUpon>
+    </Compile>
     <Compile Include="ViewsMaterial\Setting\form\frmEditEmployee.cs">
       <SubType>Form</SubType>
     </Compile>
@@ -615,9 +626,17 @@
     <Compile Include="ViewsMaterial\Setting\UserControl\NgModeSettingControl.cs">
       <SubType>UserControl</SubType>
     </Compile>
+    <Compile Include="ViewsMaterial\Setting\UserControl\MonitorSettingControl.cs">
+      <SubType>UserControl</SubType>
+    </Compile>
+    <Compile Include="ViewsMaterial\Setting\UserControl\MonitorSettingControl.Designer.cs">
+      <DependentUpon>MonitorSettingControl.cs</DependentUpon>
+    </Compile>
     <Compile Include="ViewsMaterial\Setting\InspectionSettingExport.cs" />
     <Compile Include="ViewsMaterial\Setting\InspectionSettingImport.cs" />
-    <Compile Include="ViewsMaterial\Setting\form\frmInspectionImportPreview.cs" />
+    <Compile Include="ViewsMaterial\Setting\form\frmInspectionImportPreview.cs">
+      <SubType>Form</SubType>
+    </Compile>
     <Compile Include="ViewsMaterial\Setting\SettingGridActionMenu.cs" />
     <Compile Include="ViewsMaterial\Setting\UserControl\NgModeSettingControl.Designer.cs">
       <DependentUpon>NgModeSettingControl.cs</DependentUpon>
@@ -798,6 +817,9 @@
     <EmbeddedResource Include="ViewsMaterial\Setting\form\frmMCodeInspectionSetting.resx">
       <DependentUpon>frmMCodeInspectionSetting.cs</DependentUpon>
     </EmbeddedResource>
+    <EmbeddedResource Include="ViewsMaterial\Setting\form\frmMonitorInspectionSetting.resx">
+      <DependentUpon>frmMonitorInspectionSetting.cs</DependentUpon>
+    </EmbeddedResource>
     <EmbeddedResource Include="ViewsMaterial\Setting\form\frmEditEmployee.resx">
       <DependentUpon>frmEditEmployee.cs</DependentUpon>
     </EmbeddedResource>
@@ -944,6 +966,9 @@
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="img\cart2.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="img\first_lot.png">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
     <Content Include="img\MovePrones.png" />

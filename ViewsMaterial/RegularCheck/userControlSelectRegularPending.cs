@@ -205,7 +205,13 @@ namespace RawMat.ViewsMaterial.RegularCheck
 
                             //คำนวณ Strictness Table sampling  จาก lotsize 
                             DataTable dtSampLot = new DataTable();
-                            dtSampLot = conQA.FunctionSampQtyLotSize(propQA);
+                            // เดิม : conQA.FunctionSampQtyLotSize(propQA) อ่าน Strictness ของ Function ผิดขั้นตอน
+                            // Regular ต้องใช้ Strictness ของ Regular เอง (ต้องตรงกับหน้าเลือกงานปกติ)
+                            dtSampLot = conQA.RegularSampQtyLotSize(propQA);
+                            if (dtSampLot == null)
+                            {
+                                return; // DB error : Controller แจ้งแล้ว
+                            }
 
                             if (dtSampLot.Rows.Count == 0)
                             {

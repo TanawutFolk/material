@@ -126,9 +126,11 @@ namespace RawMat.ViewsMaterial.RegularCheck
 
                     if (dtg_reportSelect.Columns[e.ColumnIndex].Name == "REF")
                     {
-                        propQA.REGULAR_CHECK_REF = dtg_reportSelect.Rows[e.RowIndex].Cells["Regular_Check_Ref"].Value.ToString();
+                        propQA.REGULAR_CHECK_REF = (dtg_reportSelect.Rows[e.RowIndex].Cells["Regular_Check_Ref"].Value?.ToString() ?? string.Empty).Trim();
                         //ถ้า = 0 แสดงว่าไม่มีการ ref จะเป็นการกด roll นั้นปกติ
-                        if (propQA.REGULAR_CHECK_REF != "0")
+                        // ว่าง (NULL : ไม่เคยตั้ง หรือถูกหน้า Setting ล้างทิ้งแบบเดิม) ถือว่าไม่มี Ref เหมือน 0
+                        // เดิมถือว่ามี Ref แล้วไปค้นด้วยค่าว่าง ขึ้น "ยังไม่พบ data ที่จะทำการ Reference ข้อมูล"
+                        if (propQA.REGULAR_CHECK_REF != "0" && propQA.REGULAR_CHECK_REF != string.Empty)
                         {
                             DataTable dtRef = new DataTable();
                             dtRef = conQA.SearchRegularRef(propQA);
@@ -314,7 +316,13 @@ namespace RawMat.ViewsMaterial.RegularCheck
                                 }
 
                                 DataTable dtSampLot = new DataTable();
-                                dtSampLot = conQA.FunctionSampQtyLotSize(propQA);
+                                // เดิม : conQA.FunctionSampQtyLotSize(propQA) อ่าน Strictness ของ Function ผิดขั้นตอน
+                                // Regular ต้องใช้ Strictness ของ Regular เอง
+                                dtSampLot = conQA.RegularSampQtyLotSize(propQA);
+                                if (dtSampLot == null)
+                                {
+                                    return; // DB error : Controller แจ้งแล้ว
+                                }
 
                                 if (dtSampLot.Rows.Count == 0)
                                 {

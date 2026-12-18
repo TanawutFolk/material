@@ -390,6 +390,17 @@ namespace RawMat.ViewsMaterial.InspDataCheck
         {
             try
             {
+                // ยึดสถานะในใบ (ตัดสินตอนออกใบ) ไม่ใช่ Setting ปัจจุบัน : ดู B08Export.StepNeeded
+                DataRow header = RawMat.ViewsMaterial.ReceiveWH.B08Export.LoadReportHeader(conQA, propQA.Report_No);
+                if (header != null)
+                {
+                    return RawMat.ViewsMaterial.ReceiveWH.B08Export.StepNeeded(header, "Inspection_Data_Check", "Keep_Data_Need")
+                        && !RawMat.ViewsMaterial.ReceiveWH.B08Export.StepNeeded(header, "Function_Check", "Function_Check_Need")
+                        && !RawMat.ViewsMaterial.ReceiveWH.B08Export.StepNeeded(header, "Dimension_Check", "Dimension_Check_Need")
+                        && !RawMat.ViewsMaterial.ReceiveWH.B08Export.StepNeeded(header, "Appearance_Check", "Appearance_Check_Need");
+                }
+
+                // หาใบไม่เจอ : ใช้ Setting แบบเดิม
                 return conQA.NeedKeepData(propQA) == 1
                     && conQA.NeedFunctionCheck(propQA) != 1
                     && conQA.NeedDimensionCheck(propQA) != 1

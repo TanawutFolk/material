@@ -671,7 +671,10 @@ namespace RawMat.SQLFactory
             sql = sql.Replace("dataItem.Keep_Data_Need", ToBitValue(dataItem.Keep_Data_Need));
             sql = sql.Replace("dataItem.Regular_Check_Need", ToBitValue(dataItem.Regular_Check_Need));
             sql = sql.Replace("dataItem.Packing_Check_Mode", ToBitValue(dataItem.Packing_Check_Mode));
-            sql = sql.Replace("dataItem.Regular_Check_Ref", ToSqlTextOrNull(dataItem.Regular_Check_Ref));
+            // หน้า M-Code Inspection / Monitor ไม่มีช่อง Regular Ref ค่านี้จึงว่างเสมอ
+            // เดิมเขียน NULL ทับทุกครั้งที่กด Save ทำให้ Ref ที่ตั้งไว้หาย : ว่าง = คงค่าเดิมในฐาน
+            sql = sql.Replace("dataItem.Regular_Check_Ref",
+                string.IsNullOrWhiteSpace(dataItem.Regular_Check_Ref) ? "Regular_Check_Ref" : ToSqlTextOrNull(dataItem.Regular_Check_Ref));
             sql = sql.Replace("dataItem.Function_Check_Need", ToBitValue(dataItem.Function_Check_Need));
             sql = sql.Replace("dataItem.Dimension_Check_Need", ToBitValue(dataItem.Dimension_Check_Need));
             sql = sql.Replace("dataItem.Appearance_Check_Need", ToBitValue(dataItem.Appearance_Check_Need));

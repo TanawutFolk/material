@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using RawMat.Controllers;
 using RawMat.Property;
+using RawMat.Services;
 using RawMat.ViewsMaterial.Setting;
 using RawMat.Utilities;
 using System.Net.NetworkInformation;
@@ -30,6 +31,20 @@ namespace RawMat.ViewsMaterial.ReceiveWH
         private Timer autoRefreshTimer;
         private bool isRefreshing;
         EmployeeProperty employee = EmployeeManager.CurrentEmployee;
+
+        // 1st Lot : M-Code ที่โปรแกรม 1st Lot มีใบ Status = 'Doing' แสดงในตารางแต่ไม่ออกเลข QA
+        private const string FirstLotReportText = "1st Lot Inspection";
+        private static readonly Color FirstLotRowColor = ColorTranslator.FromHtml("#5F9EA0");
+        // รูปช่อง STATUS ของแถว 1st Lot (แทนรถเข็น) โหลดครั้งเดียวแล้วใช้ซ้ำทุกแถว
+        private const string FirstLotIconFile = "first_lot.png";
+        private Image firstLotIcon;
+        private HashSet<string> firstLotMCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // Mcode Monitor : M-Code ที่ Setting > Monitor ตั้งไว้และ Active → ออกใบเป็น Report_Type 2
+        private HashSet<string> monitorMCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        // Report_Type ของใบที่ออกไปแล้ว (Report No → Type) ใช้เลือกที่หาไฟล์ Data Inspection ตอน refresh
+        private Dictionary<string, string> existingReportTypes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
 
         public userControlCheckSheet()
@@ -151,6 +166,8 @@ namespace RawMat.ViewsMaterial.ReceiveWH
         {
             loadingTimer?.Stop();
             autoRefreshTimer?.Stop();
+            firstLotIcon?.Dispose();
+            firstLotIcon = null;
         }
 
         private void SetSearchProgressVisible(bool isVisible)
@@ -187,6 +204,7 @@ namespace RawMat.ViewsMaterial.ReceiveWH
                 propQA.dtToday = conQA.SearchToday();
                 propQA.Receive_Date = propPrones.rec_date;
                 propQA.EMP_ID = employee.EMP_CODE;
+                // Report_Type ตัดสินทีละแถวใน GenerateIdsForDataGridView (Mcode Monitor = 2 , ปกติ = 1)
                 propQA.Report_Type = "1";
 
                 DataTable dataSource = conPrones.SearchRecDate(propPrones);
@@ -199,8 +217,32 @@ namespace RawMat.ViewsMaterial.ReceiveWH
                     return false;
                 }
 
+                // ต่อฐาน 1st Lot ไม่ได้ : แจ้ง Error แล้วหยุดรอบนี้ (ไม่ออกใบ) กัน 1st Lot หลุดไปออกเลข QA
+                // auto refresh รอบถัดไปจะลองต่อใหม่เอง
+                try
+                {
+                    firstLotMCodes = FirstLotServices.SearchDoingMCodes();
+                }
+                catch (Exception)
+                {
+                    Invoke(new Action(() => CustomMsgBoxBase.ShowCustomMessageBox(
+                        "Error ไม่สามารถเชื่อมต่อ Database ได้" + Environment.NewLine + "(ฐานข้อมูล 1st Lot)",
+                        "Error",
+                        CustomMsgBoxBase.MessageBoxIconType.NG,
+                        backColor: Color.Red,
+                        fontSize: 20f)));
+                    return false;
+                }
+
                 DataTable inspectionMaster = conQA.SearchActiveInspectionList();
-                if (inspectionMaster == null || inspectionMaster.Rows.Count == 0)
+                if (inspectionMaster == null)
+                {
+                    return false; // controller แจ้ง error แล้ว
+                }
+
+                monitorMCodes = BuildMonitorSet(inspectionMaster);
+
+                if (inspectionMaster.Rows.Count == 0 && firstLotMCodes.Count == 0)
                 {
                     if (showMessages)
                     {
@@ -277,13 +319,68 @@ namespace RawMat.ViewsMaterial.ReceiveWH
                     continue;
                 }
 
-                if (inspectionMap.ContainsKey(mCode))
+                // อยู่ใน list (ZZ5 หรือ Monitor) หรือกำลังทำ 1st Lot
+                if (inspectionMap.ContainsKey(mCode) || firstLotMCodes.Contains(mCode))
                 {
                     filteredData.ImportRow(row);
                 }
             }
 
             return filteredData;
+        }
+
+        private static HashSet<string> BuildMonitorSet(DataTable inspectionMaster)
+        {
+            var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            if (inspectionMaster == null || !inspectionMaster.Columns.Contains("IS_MONITOR"))
+            {
+                return result;
+            }
+
+            foreach (DataRow row in inspectionMaster.Rows)
+            {
+                string mCode = row["M_CODE"]?.ToString()?.Trim();
+                if (!string.IsNullOrEmpty(mCode) && Convert.ToString(row["IS_MONITOR"]) == "1")
+                {
+                    result.Add(mCode);
+                }
+            }
+
+            return result;
+        }
+
+        private static bool IsFirstLotRow(DataGridViewRow row)
+        {
+            return row != null
+                && row.DataGridView != null
+                && row.DataGridView.Columns.Contains("REPORT_NO")
+                && string.Equals(Convert.ToString(row.Cells["REPORT_NO"].Value), FirstLotReportText, StringComparison.Ordinal);
+        }
+
+        private void MarkFirstLotRow(DataGridViewRow row)
+        {
+            row.Cells["REPORT_NO"].Value = FirstLotReportText;
+            row.Cells["STATUS"].Value = firstLotIcon ?? (firstLotIcon = imgCls.ResizeImage(imgCls.LoadAppImage(FirstLotIconFile), 24, 24));
+            row.DefaultCellStyle.BackColor = FirstLotRowColor;
+            row.DefaultCellStyle.ForeColor = Color.White;
+            row.DefaultCellStyle.SelectionBackColor = ControlPaint.Dark(FirstLotRowColor);
+            row.DefaultCellStyle.SelectionForeColor = Color.White;
+        }
+
+        /// <summary>
+        /// ที่หาไฟล์ Data Inspection ของใบ
+        ///   Type 2 (Mcode Monitor) → MonitorPath\MCODE (เหมือนหน้า Receive WH Pending)
+        ///     TODO : กฎชื่อไฟล์ของ Monitor ยังรอสรุป (ตอนนี้ 1 ไฟล์ต่อ M-Code ไม่มีวันที่ เจอครั้งเดียวผ่านทุก lot)
+        ///   Type 1 → KeepDataPath\yyyy\yyyyMMdd_MCODE
+        /// </summary>
+        private static string KeepDataFile(string reportType, QAdataProperty dataItem)
+        {
+            if (reportType == "2")
+            {
+                return Path.Combine(ConfigurationManager.AppSettings["MonitorPath"], dataItem.M_CODE);
+            }
+
+            return Path.Combine(ConfigurationManager.AppSettings["KeepDataPath"], dataItem.dtReceiveDate.ToString("yyyy"), dataItem.dtReceiveDate.ToString("yyyyMMdd") + "_" + dataItem.M_CODE);
         }
 
         private Dictionary<string, DataRow> BuildInspectionMap(DataTable inspectionMaster)
@@ -388,6 +485,7 @@ namespace RawMat.ViewsMaterial.ReceiveWH
             // สร้างรายการแถวที่จะลบ
             List<DataGridViewRow> rowsToDelete = new List<DataGridViewRow>();
             Dictionary<string, DataRow> receiveStatusMap = BuildReceiveStatusMap(conQA.SearchReceiveMatStatusByReceiveDate(dataItem));
+            existingReportTypes = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
             foreach (DataGridViewRow row in dataGridView.Rows)
             {
@@ -404,12 +502,18 @@ namespace RawMat.ViewsMaterial.ReceiveWH
                     }
                     else
                     {
-                        row.Cells["REPORT_NO"].Value = receiveRow["REPORT_NO"].ToString();
+                        string reportNo = receiveRow["REPORT_NO"].ToString();
+                        row.Cells["REPORT_NO"].Value = reportNo;
+                        existingReportTypes[reportNo] = receiveRow.Table.Columns.Contains("Report_Type")
+                            ? receiveRow["Report_Type"].ToString()
+                            : "1";
                     }
                 }
-                else
+                else if (firstLotMCodes.Contains(mCode?.Trim() ?? string.Empty))
                 {
-                    continue;
+                    // ยังไม่มีใบ และ M-Code กำลังทำ 1st Lot : ไม่ออกเลข QA ให้ไปตรวจที่โปรแกรม 1st Lot
+                    // (ใบที่ออกไปก่อนเริ่ม 1st Lot ยังทำต่อตามปกติ จึงเช็คหลังจากหาใบเดิมแล้ว)
+                    MarkFirstLotRow(row);
                 }
 
             }
@@ -499,6 +603,9 @@ namespace RawMat.ViewsMaterial.ReceiveWH
             {
                 if (row.IsNewRow) continue; // ข้ามแถวเปล่า (New Row)
 
+                // แถว 1st Lot : ไม่ออกเลข QA และไม่เขียนอะไรลงฐาน
+                if (IsFirstLotRow(row)) continue;
+
                 // ตรวจสอบว่า REPORT_NO มีค่าเป็น null หรือว่าง
                 var reportNoCellValue = row.Cells["REPORT_NO"].Value;
                 if (reportNoCellValue != null && !string.IsNullOrEmpty(reportNoCellValue.ToString()))
@@ -515,11 +622,10 @@ namespace RawMat.ViewsMaterial.ReceiveWH
                         //check spec m-code keep-data?
                         if (keep == 1)
                         {
+                            existingReportTypes.TryGetValue(dataItem.Report_No, out string existingType);
 
-                            string keepDataFolderPath = ConfigurationManager.AppSettings["KeepDataPath"];
-                            //check data
-                            string file = Path.Combine(keepDataFolderPath, dataItem.dtReceiveDate.ToString("yyyy"), dataItem.dtReceiveDate.ToString("yyyyMMdd") + "_" + dataItem.M_CODE);
-                            //string file = Path.Combine(keepDataFolderPath, dataItem.dtReceiveDate.ToString("yyyy"), dataItem.Vendor_Name, dataItem.dtReceiveDate.ToString("yyyyMMdd") + "_" + dataItem.M_CODE + ".pdf");
+                            //check data (Type 2 Monitor หาที่ MonitorPath , Type 1 หาที่ KeepDataPath)
+                            string file = KeepDataFile(existingType ?? "1", dataItem);
                             if (DocPreviewCls.Exists(file))
                             {
 
@@ -604,6 +710,9 @@ namespace RawMat.ViewsMaterial.ReceiveWH
                 dataItem.Vendor_Name = row.Cells["VENDOR"].Value.ToString();
                 dataItem.Qty = row.Cells["GR_QTY"].Value.ToString();
 
+                // Mcode Monitor (Setting > Monitor , Active) → Type 2 , นอกนั้น Type 1
+                dataItem.Report_Type = monitorMCodes.Contains(dataItem.M_CODE.Trim()) ? "2" : "1";
+
                 
                 dataItem.keep_data_status = "8";
                 dataItem.inProcStatus = "8";
@@ -621,18 +730,8 @@ namespace RawMat.ViewsMaterial.ReceiveWH
                     if (keep == 1)
                     {
 
-                        string keepDataFolderPath = ConfigurationManager.AppSettings["KeepDataPath"];
-                        //check data
-                        dataItem.dtReceiveDate.ToString("yyyyMMdd");
-
-                        //string subfolderVendor = dataItem.Vendor_Name;
-
-                        //if (!string.IsNullOrEmpty(subfolderVendor) && subfolderVendor.EndsWith("."))
-                        //{
-                        //    subfolderVendor = subfolderVendor.Substring(0, subfolderVendor.Length - 1); //vendor ที่มีจุดท้าย
-                        //}
-
-                        string file = Path.Combine(keepDataFolderPath, dataItem.dtReceiveDate.ToString("yyyy"), dataItem.dtReceiveDate.ToString("yyyyMMdd") + "_" + dataItem.M_CODE);
+                        //check data (Type 2 Monitor หาที่ MonitorPath , Type 1 หาที่ KeepDataPath)
+                        string file = KeepDataFile(dataItem.Report_Type, dataItem);
                         if (DocPreviewCls.Exists(file))
                         {
                             dataItem.inProcStatus = "1";
@@ -911,6 +1010,12 @@ namespace RawMat.ViewsMaterial.ReceiveWH
 
                     row.Cells[targetColumn].Value = imgCls.ResizeImage(imgCls.LoadAppImage("cart1.png"), 24, 24); // กำหนดที่อยู่ของไฟล์รูปภาพที่ต้องการใช้
                 }
+                else if (firstLotMCodes.Contains(qaProp.M_CODE))
+                {
+                    // 1st Lot ที่ไม่อยู่ใน list ก็ต้องแสดง (กดแล้วบอกให้ไปโปรแกรม 1st Lot)
+                    // รูปรถเข็นนี้เป็นค่าตั้งต้น : แถวที่ยังไม่มีใบจะถูกเปลี่ยนเป็นรูป 1st Lot ใน MarkFirstLotRow
+                    row.Cells[targetColumn].Value = imgCls.ResizeImage(imgCls.LoadAppImage("cart1.png"), 24, 24);
+                }
                 else
                 {
                     // ถ้าไม่เจอข้อมูลในฐานข้อมูล ให้เตรียมลบแถวนี้ออก
@@ -970,6 +1075,20 @@ namespace RawMat.ViewsMaterial.ReceiveWH
             // ตรวจสอบว่าแถวที่คลิกเป็นแถวที่สามารถลบได้
             if (e.RowIndex >= 0 && e.RowIndex < dtg_receiveMat.Rows.Count)
             {
+                // แถว 1st Lot : ไม่ออกใบ แจ้งให้ไปตรวจที่โปรแกรม 1st Lot
+                if (IsFirstLotRow(dtg_receiveMat.Rows[e.RowIndex]))
+                {
+                    string firstLotMCode = Convert.ToString(dtg_receiveMat.Rows[e.RowIndex].Cells["M_CODE"].Value);
+                    CustomMsgBoxBase.ShowCustomMessageBox(
+                        "M-Code : " + firstLotMCode + " เป็น 1st Lot" + Environment.NewLine + "ให้ไปเช็คที่โปรแกรม 1st Lot",
+                        "1st Lot",
+                        CustomMsgBoxBase.MessageBoxIconType.Warning,
+                        backColor: FirstLotRowColor,
+                        foreColor: Color.White,
+                        fontSize: 20f);
+                    return;
+                }
+
                 QAdataProperty qaProp = new QAdataProperty();
 
                 qaProp.EMP_ID = employee.EMP_CODE;

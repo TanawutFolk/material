@@ -32,13 +32,22 @@ namespace RawMat.SQLFactory
                     funcStatus.STATUS_NAME as `Function Check`,
                     dimStatus.STATUS_NAME as `Dimension Check`,
                     appStatus.STATUS_NAME as `Appearance Check`,
-                    d.Regular_Check
+                    d.Regular_Check,
+                    rt.Report_Type_Name as `Report Type`,
+                    a.Report_Type,
+                    mr.RESULT as MONITOR_RESULT,
+                    mr.SEQ as MONITOR_SEQ,
+                    mr.CYCLE_NO as MONITOR_CYCLE,
+                    (SELECT COUNT(*) FROM db_mcode_monitor_result n
+                      WHERE n.M_CODE = mr.M_CODE AND n.CYCLE_NO = mr.CYCLE_NO AND n.RESULT = 'NG' AND n.ID < mr.ID) as MONITOR_NG_BEFORE
 
-                    FROM `db_receive_mat` a 
+                    FROM `db_receive_mat` a
 
                     JOIN mes.item_manufacturing b ON (a.M_Code = b.ITEM_CODE_FOR_SUPPORT_MES)
                     JOIN mes.vendor c ON (b.VENDOR_ID = c.VENDOR_ID)
                     JOIN db_report_status d ON (a.Report_No = d.Report_No)
+                    LEFT JOIN info_report_type rt ON (a.Report_Type = rt.Report_Type)
+                    LEFT JOIN db_mcode_monitor_result mr ON (a.Report_No = mr.REPORT_NO)
                     LEFT JOIN info_status docStatus ON (d.Keep_data = docStatus.ID)
                     LEFT JOIN info_status whStatus ON (d.Receive_WH = whStatus.ID)
                     LEFT JOIN info_status chkpStatus ON (d.Packing_Check = chkpStatus.ID)
@@ -77,13 +86,22 @@ namespace RawMat.SQLFactory
                                 regStatus.STATUS_NAME, funcStatus.STATUS_NAME, dimStatus.STATUS_NAME, appStatus.STATUS_NAME
                             ) THEN 'Pending'
                         ELSE ''
-                        END AS `Status`
+                        END AS `Status`,
+                        rt.Report_Type_Name AS `Report Type`,
+                        a.Report_Type,
+                        mr.RESULT AS MONITOR_RESULT,
+                        mr.SEQ AS MONITOR_SEQ,
+                        mr.CYCLE_NO AS MONITOR_CYCLE,
+                        (SELECT COUNT(*) FROM db_mcode_monitor_result n
+                          WHERE n.M_CODE = mr.M_CODE AND n.CYCLE_NO = mr.CYCLE_NO AND n.RESULT = 'NG' AND n.ID < mr.ID) AS MONITOR_NG_BEFORE
 
-                    FROM `db_receive_mat` a 
+                    FROM `db_receive_mat` a
 
                     JOIN mes.item_manufacturing b ON (a.M_Code = b.ITEM_CODE_FOR_SUPPORT_MES)
                     JOIN mes.vendor c ON (b.VENDOR_ID = c.VENDOR_ID)
                     JOIN db_report_status d ON (a.Report_No = d.Report_No)
+                    LEFT JOIN info_report_type rt ON (a.Report_Type = rt.Report_Type)
+                    LEFT JOIN db_mcode_monitor_result mr ON (a.Report_No = mr.REPORT_NO)
                     LEFT JOIN info_status docStatus ON (d.Keep_Data = docStatus.ID)
                     LEFT JOIN info_status whStatus ON (d.Receive_WH = whStatus.ID)
                     LEFT JOIN info_status chkpStatus ON (d.Packing_Check = chkpStatus.ID)
@@ -149,14 +167,21 @@ namespace RawMat.SQLFactory
 
         public string SearchActiveInspectionList()
         {
-            sql = @"SELECT DISTINCT
+            // M-Code ที่หน้า Issue Check Sheet ออกใบได้ :
+            //   อยู่ใน ZZ5 (INUSE = 1)  หรือ  ตั้ง Mcode Monitor ไว้และ Active (ค่าการตรวจอยู่ใน list นี้ แม้ INUSE = 0)
+            // IS_MONITOR = 1 → ออกใบเป็น Report_Type 2 (ถ้าอยู่ใน ZZ5 แล้วถือเป็นตรวจปกติ Type 1)
+            sql = @"SELECT
                         TRIM(a.M_CODE) AS M_CODE,
-                        c.VENDOR_NAME,
-                        b.ITEM_EXTERNAL_SHORT_NAME AS material_name
+                        MAX(c.VENDOR_NAME) AS VENDOR_NAME,
+                        MAX(b.ITEM_EXTERNAL_SHORT_NAME) AS material_name,
+                        CASE WHEN MAX(CASE WHEN a.INUSE = 1 THEN 1 ELSE 0 END) = 1 THEN 0
+                             ELSE MAX(CASE WHEN m.ID IS NULL THEN 0 ELSE 1 END) END AS IS_MONITOR
                     FROM info_mat_inspection_list a
                     JOIN mes.item_manufacturing b ON TRIM(a.M_CODE) = TRIM(b.ITEM_CODE_FOR_SUPPORT_MES)
                     JOIN mes.vendor c ON b.VENDOR_ID = c.VENDOR_ID
-                    WHERE a.INUSE = 1";
+                    LEFT JOIN info_mcode_monitor m ON m.M_CODE = TRIM(a.M_CODE) AND m.ACTIVE = 1
+                    WHERE a.INUSE = 1 OR m.ID IS NOT NULL
+                    GROUP BY TRIM(a.M_CODE)";
 
             return sql;
         }
@@ -302,7 +327,7 @@ namespace RawMat.SQLFactory
                     AND Receive_Date LIKE 'dataItem.dtReceiveDate%'
                     AND M_Code = 'dataItem.M_CODE'
                     AND Invoice_No <> 'Replacement'
-                    AND Report_Type = '1'
+                    AND Report_Type IN ('1', '2')
                    ";
             sql = sql.Replace("dataItem.M_CODE", dataItem.M_CODE);
             sql = sql.Replace("dataItem.dtReceiveDate", dataItem.dtReceiveDate.ToString("yyyy-MM"));
@@ -333,6 +358,7 @@ namespace RawMat.SQLFactory
                         a.Report_No,
                         TRIM(a.M_Code) AS M_CODE,
                         a.Invoice_No,
+                        a.Report_Type,
                         b.Receive_WH
                     FROM db_receive_mat a
                     JOIN db_report_status b ON a.Report_No = b.Report_No
@@ -383,10 +409,11 @@ namespace RawMat.SQLFactory
                         join info_mat_inspection_list e on (b.M_Code = e.M_CODE)
                         where p.RESULT IS NULL
                           and COALESCE(p.QTY_NG, 0) > 0
-                          and e.Appearance_Check_Need = 1
+                          and (e.Appearance_Check_Need = 1 or OPEN_REPORT)
                         ";
 
-                return sql;
+                // ต้องตรงกับรายการ SearchForAppearPending (ดู OpenReportCondition)
+                return sql.Replace("OPEN_REPORT", OpenReportCondition);
             }
 
             sql = @"select count(*) as `cnt`
@@ -421,7 +448,9 @@ namespace RawMat.SQLFactory
                 "FROM `db_report_status` a " +
                 "join db_receive_mat b on (a.Report_No = b.Report_No) " +
                 "join info_report_type c on (b.Report_Type = c.Report_Type) " +
-                "where (B.Invoice_No = 'Replacement' or b.Report_Type = 2) and a.Receive_WH = 8";
+                // เดิมรวม "or b.Report_Type = 2" ด้วย : ตอน Monitor ออกได้เฉพาะหน้านี้ไม่มีปัญหา
+                // แต่ Mcode Monitor ออกจากหน้า Issue Check Sheet ได้แล้ว ใบพวกนั้นจะมาโผล่หน้านี้ จึงดึงเฉพาะใบ Replacement
+                "where b.Invoice_No = 'Replacement' and a.Receive_WH = 8";
                 return sql;
         }
 
@@ -1154,6 +1183,13 @@ namespace RawMat.SQLFactory
             return sql;
         }
 
+        // ใบที่ยังเปิดอยู่ : ยังไม่รับเข้า WH (1) และไม่ถูกยกเลิก (5)
+        // รายการแต่ละขั้นเดิมกรองด้วย *_Need ของ Setting ปัจจุบันอย่างเดียว
+        // ถ้าปิดขั้นใน Setting หลังออกใบ ขั้นที่ใบรอตรวจอยู่ (NULL/2/8) จะหายจากรายการ ใบค้างไม่มีวันครบ (Monitor ไม่ถูกนับ)
+        // ตอนออกใบตัดสินจาก Setting ไว้แล้ว (ต้องตรวจ = ว่าง , ไม่ต้อง = 3) จึงให้ใบที่ยังเปิดอยู่ยึดสถานะในใบ
+        // ใบที่ปิดไปแล้วยังกรองด้วย *_Need เหมือนเดิม
+        private const string OpenReportCondition = "(IFNULL(a.Receive_WH, 0) NOT IN (1, 5) AND IFNULL(a.Keep_Data, 0) <> 5)";
+
         //????? prevProcess ?????????????? skip = 3
         public string SearchForOpFunction(QAdataProperty dataItem)
         {
@@ -1168,13 +1204,14 @@ namespace RawMat.SQLFactory
                
                LEFT JOIN info_status iStatus ON (a.dataItem.process = iStatus.ID)
 
-               where ((a.dataItem.prevProcess = 3 and a.Packing_Check = 1) or (a.Inspection_Data_Check = 1 and e.Keep_Data_Need = 1))
+               where ((a.dataItem.prevProcess = 3 and a.Packing_Check = 1) or (a.Inspection_Data_Check = 1 and (e.Keep_Data_Need = 1 or OPEN_REPORT)))
                        and (a.dataItem.process is NULL or a.dataItem.process = 8 or a.dataItem.process = 2 ) and (a.report_status != 6 or a.report_status != 0)
-                       and (e.dataItem.process_Need = 1)
+                       and (e.dataItem.process_Need = 1 or OPEN_REPORT)
                ";
 
             sql = sql.Replace("dataItem.prevProcess", dataItem.prevProcess);
             sql = sql.Replace("dataItem.process", dataItem.process);
+            sql = sql.Replace("OPEN_REPORT", OpenReportCondition);
 
             return sql;
         }
@@ -1233,6 +1270,21 @@ namespace RawMat.SQLFactory
             sql = sql.Replace("dataItem.Report_No", dataItem.Report_No);
 
             return sql;
+        }
+
+        // Regular ที่เป็น Sampling Table ต้องใช้ Strictness ของ Regular เอง (info_regular_sampling)
+        // เดิมหน้า Regular เรียก FunctionSampQtyLotSize ซึ่งอ่านของ Function
+        // M-CODE ที่ไม่ได้ตั้ง Function (เช่น Function_Check_Need = 0) จึงหาไม่เจอ และถ้าตั้งไว้ต่างกันจะได้จำนวนผิด
+        public string RegularSampQtyLotSize(QAdataProperty dataItem)
+        {
+            return $@"SELECT m.Lot_Size, d.Min_Qty, d.Max_Qty, d.Sampling_Qty
+                      FROM db_receive_mat m
+                      JOIN info_regular_sampling a ON a.M_Code = m.M_Code
+                      JOIN info_strictness_type b ON a.Strictness_Type = b.Strictness_Type
+                      JOIN info_strictness_level c ON a.Strictness_Level = c.Strictness_Level
+                      JOIN info_strictness d ON b.Strictness_Type = d.Strictness_Type AND c.Strictness_Level = d.Strictness_Level
+                      WHERE m.REPORT_NO = {ToSqlTextValue(dataItem.Report_No)}
+                      AND m.lot_size BETWEEN d.Min_Qty AND d.Max_Qty";
         }
 
         public string UpdateReportStatusLotNo(QAdataProperty dataItem)
@@ -1713,13 +1765,14 @@ namespace RawMat.SQLFactory
           
           LEFT JOIN info_status iStatus ON (a.dataItem.process = iStatus.ID)
 
-          where ((a.dataItem.prevProcess = 3 and a.Packing_Check = 1) or (a.dataItem.prevProcess = 1 and e.Keep_Data_Need = 1))
+          where ((a.dataItem.prevProcess = 3 and a.Packing_Check = 1) or (a.dataItem.prevProcess = 1 and (e.Keep_Data_Need = 1 or OPEN_REPORT)))
                   and (a.dataItem.process is NULL or a.dataItem.process = 8 or a.dataItem.process = 2) and (a.report_status != 6 or a.report_status != 0)
-                  and (e.dataItem.process_Need = 1)
+                  and (e.dataItem.process_Need = 1 or OPEN_REPORT)
           ";
 
             sql = sql.Replace("dataItem.prevProcess", dataItem.prevProcess);
             sql = sql.Replace("dataItem.process", dataItem.process);
+            sql = sql.Replace("OPEN_REPORT", OpenReportCondition); // ใบที่ยังเปิดอยู่ยึดสถานะในใบ (ดู OpenReportCondition)
 
             return sql;
         }
@@ -1990,13 +2043,14 @@ namespace RawMat.SQLFactory
          
              LEFT JOIN info_status iStatus ON (a.dataItem.process = iStatus.ID)
 
-             where ((a.dataItem.prevProcess = 3 and a.Packing_Check = 1) or (a.dataItem.prevProcess = 1 and e.dataItem.prevProcess_Need = 1))
+             where ((a.dataItem.prevProcess = 3 and a.Packing_Check = 1) or (a.dataItem.prevProcess = 1 and (e.dataItem.prevProcess_Need = 1 or OPEN_REPORT)))
                      and (a.dataItem.process is NULL or a.dataItem.process = 8 or a.dataItem.process = 2 ) and (a.report_status != 6 or a.report_status != 0)
-                     and (e.Keep_Data_Need = 1)
+                     and (e.Keep_Data_Need = 1 or OPEN_REPORT)
              ";
 
             sql = sql.Replace("dataItem.prevProcess", dataItem.prevProcess);
             sql = sql.Replace("dataItem.process", dataItem.process);
+            sql = sql.Replace("OPEN_REPORT", OpenReportCondition); // ใบที่ยังเปิดอยู่ยึดสถานะในใบ (ดู OpenReportCondition)
 
             return sql;
         }
@@ -2082,13 +2136,14 @@ namespace RawMat.SQLFactory
     
                     LEFT JOIN info_status iStatus ON (a.dataItem.process = iStatus.ID)
 
-                    where ((a.dataItem.prevProcess = 3 and a.Packing_Check = 1) or (a.dataItem.prevProcess = 1 and e.Keep_Data_Need = 1))
+                    where ((a.dataItem.prevProcess = 3 and a.Packing_Check = 1) or (a.dataItem.prevProcess = 1 and (e.Keep_Data_Need = 1 or OPEN_REPORT)))
                             and (a.dataItem.process is NULL or a.dataItem.process = 8 or a.dataItem.process = 2) and (a.report_status != 6 or a.report_status != 0)
-                            and (e.dataItem.process_Need = 1) and b.Inspection_Qty IS NOT NULL
+                            and (e.dataItem.process_Need = 1 or OPEN_REPORT) and b.Inspection_Qty IS NOT NULL
                     ";
 
             sql = sql.Replace("dataItem.prevProcess", dataItem.prevProcess);
             sql = sql.Replace("dataItem.process", dataItem.process);
+            sql = sql.Replace("OPEN_REPORT", OpenReportCondition); // ใบที่ยังเปิดอยู่ยึดสถานะในใบ (ดู OpenReportCondition)
 
             return sql;
         }
@@ -2413,13 +2468,16 @@ namespace RawMat.SQLFactory
                join mes.vendor d on (c.VENDOR_ID = d.VENDOR_ID)
                join info_mat_inspection_list e on (b.M_Code = e.M_CODE)
                join db_appearance_pending p on (a.Report_No = p.REPORT_NO and p.RESULT IS NULL)
-               where e.Appearance_Check_Need = 1
+               where (e.Appearance_Check_Need = 1 or OPEN_REPORT)
                  and COALESCE(p.QTY_NG, 0) > 0
                group by b.Receive_Date, b.Regular_No, a.Report_No, b.M_Code, b.Invoice_No,
                         b.Lot_Size, b.Inspection_Qty, d.VENDOR_NAME, c.ITEM_EXTERNAL_SHORT_NAME,
                         b.Issue_Date
                order by b.Receive_Date, a.Report_No
                ";
+
+            // ใบที่ยังเปิดอยู่ยึดสถานะในใบ ต้องตรงกับตัวนับใน CountProcessStatusPending (ดู OpenReportCondition)
+            sql = sql.Replace("OPEN_REPORT", OpenReportCondition);
 
             return sql;
         }
@@ -2481,6 +2539,7 @@ namespace RawMat.SQLFactory
                 $"DELETE FROM `db_packing_size` WHERE `REPORT_NO` = {reportNo}",
                 $"DELETE FROM `db_report_lot_no` WHERE `REPORT_NO` = {reportNo}",
                 $"DELETE FROM `info_report_active` WHERE `REPORT_NO` = {reportNo}",
+                $"DELETE FROM `db_mcode_monitor_result` WHERE `REPORT_NO` = {reportNo}",
                 $"DELETE FROM `db_report_status` WHERE `Report_No` = {reportNo}",
                 $"DELETE FROM `db_receive_mat` WHERE `Report_No` = {reportNo}"
             };

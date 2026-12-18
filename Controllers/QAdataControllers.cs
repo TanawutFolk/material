@@ -1522,6 +1522,31 @@ namespace RawMat.Controllers
             return result;
         }
 
+        // จำนวนจากตาราง AQL ตาม Strictness ของ Regular เอง (ไม่ใช่ของ Function)
+        public DataTable RegularSampQtyLotSize(QAdataProperty dataItem)
+        {
+            DataTable result = new DataTable();
+            try
+            {
+                _resultData = _model.RegularSampQtyLotSize(dataItem);
+                if (_resultData.StatusOnDb == true)
+                {
+                    result = _resultData.ResultOnDb;
+                }
+                else
+                {
+                    MessageBox.Show(_resultData.MessageOnDb, "ERROR", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                    result = null;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(ex.Message, "ERROR", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                result = null;
+            }
+            return result;
+        }
+
         public Boolean UpdateReportStatusLotNo(QAdataProperty dataItem)
         {
 

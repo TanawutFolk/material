@@ -43,5 +43,33 @@ namespace RawMat.Utilities
 
             return number.ToString(GridFormat, CultureInfo.InvariantCulture);
         }
+
+        /// <summary>
+        /// ใช้ใน DataGridView.CellFormatting ของช่องที่ผู้ใช้พิมพ์ได้ เช่นเกณฑ์ Min / Max ในหน้าตั้งค่า
+        /// ตารางตอน Add ยังเป็นคอลัมน์ string ทำให้ DefaultCellStyle.Format (GridFormat) ไม่มีผล ต้องตัดเองตอนแสดง
+        /// รับเฉพาะตัวเลขธรรมดา (ไม่มีคอมมาหลักพัน) กันพิมพ์ 3,5 แล้วโชว์กลายเป็น 35
+        /// คืน false = ไม่ใช่ตัวเลข ให้แสดงตามที่พิมพ์ไว้ (ไม่กลืนข้อมูล)
+        /// </summary>
+        public static bool TryTrimCell(object value, out string text)
+        {
+            text = null;
+            if (value == null || value == DBNull.Value) return false;
+
+            if (value is decimal || value is double || value is float)
+            {
+                text = Convert.ToDecimal(value).ToString(GridFormat, CultureInfo.InvariantCulture);
+                return true;
+            }
+
+            const NumberStyles plainNumber = NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite
+                                           | NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint;
+            if (!decimal.TryParse(value.ToString(), plainNumber, CultureInfo.InvariantCulture, out decimal number))
+            {
+                return false;
+            }
+
+            text = number.ToString(GridFormat, CultureInfo.InvariantCulture);
+            return true;
+        }
     }
 }

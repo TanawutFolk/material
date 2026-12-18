@@ -680,7 +680,7 @@ namespace RawMat.ViewsMaterial.ReceiveWH
                 return $"Dif (MAX-MIN) ≤ {tolerance:0.######} mm ({tolerance / 25.4m:0.######} in)";
             }
 
-            return $"Dif (MAX-MIN) ≤ {tolerance:0.####}{(unit.Length == 0 ? string.Empty : " " + unit)}";
+            return $"Dif (MAX-MIN) ≤ {tolerance:0.######}{(unit.Length == 0 ? string.Empty : " " + unit)}";
         }
 
         private static string DifferenceJudgementFormula(string letter, int lastPointRow, int differenceRow, decimal tolerance)

@@ -98,7 +98,8 @@ namespace RawMat.ViewsMaterial.Setting
             dtgRegularEquipment.DataError += dtgEquipment_DataError;
             dtgFunctionEquipment.DataError += dtgEquipment_DataError;
             dtgDimensionEquipment.DataError += dtgEquipment_DataError;
-            dtgRegularEquipment.CellFormatting += dtgRegularEquipment_CellFormatting;
+            dtgRegularEquipment.CellFormatting += dtgCriteria_CellFormatting;
+            dtgDimensionEquipment.CellFormatting += dtgCriteria_CellFormatting;
             dtgRegularEquipment.CellContentClick += dtgEquipment_CellContentClick;
             dtgFunctionEquipment.CellContentClick += dtgEquipment_CellContentClick;
             dtgDimensionEquipment.CellContentClick += dtgEquipment_CellContentClick;
@@ -122,10 +123,10 @@ namespace RawMat.ViewsMaterial.Setting
             {
                 txtMCode.Enabled = true;
                 txtMCode.Focus();
-                dtRegularEquipment = CreateEquipmentTable();
-                dtFunctionEquipment = CreateEquipmentTable();
+                dtRegularEquipment = CreateEquipmentGridTable();
+                dtFunctionEquipment = CreateEquipmentGridTable();
                 dtFunctionChecks = CreateFunctionCheckTable();
-                dtDimensionEquipment = CreateEquipmentTable();
+                dtDimensionEquipment = CreateEquipmentGridTable();
                 dtgRegularEquipment.DataSource = dtRegularEquipment;
                 dtgFunctionEquipment.DataSource = dtFunctionEquipment;
                 dtg_function_Check.DataSource = dtFunctionChecks;
@@ -526,6 +527,27 @@ namespace RawMat.ViewsMaterial.Setting
             return dt;
         }
 
+        /// <summary>
+        /// ตารางเปล่าที่ผูกกับ Grid ตอน Add (ยังไม่มีแถวจาก DB)
+        /// คอลัมน์ EQUIPMENT_TYPE / JUDGE_TYPE ต้องชนิดเดียวกับ ValueMember ของ ComboBox (smallint → Int16)
+        /// ถ้าเป็น string ค่าที่เลือก "4" จะหาใน list ที่เป็น Int16 4 ไม่เจอ แล้ว Grid โชว์เป็น ID แทนชื่อ
+        /// (ตอน Edit ไม่เป็นเพราะตารางมาจาก DB ชนิด Int16 อยู่แล้ว)
+        /// ตารางสำหรับ Save ยังใช้ CreateEquipmentTable (string) เหมือนเดิม
+        /// </summary>
+        private DataTable CreateEquipmentGridTable()
+        {
+            DataTable dt = CreateEquipmentTable();
+            MatchColumnType(dt, "EQUIPMENT_TYPE", dtEquipmentType, "Equipment_Type");
+            MatchColumnType(dt, "JUDGE_TYPE", dtJudgeType, "JUDGE_TYPE");
+            return dt;
+        }
+
+        private static void MatchColumnType(DataTable target, string columnName, DataTable source, string sourceColumnName)
+        {
+            if (source == null || !source.Columns.Contains(sourceColumnName)) return;
+            target.Columns[columnName].DataType = source.Columns[sourceColumnName].DataType;
+        }
+
         private static DataTable CreateFunctionCheckTable()
         {
             var dt = new DataTable();
@@ -652,6 +674,7 @@ namespace RawMat.ViewsMaterial.Setting
             {
                 MessageBox.Show("Function Equipment Set รองรับ Equipment ได้ 1 รายการต่อ M Code", "Warning",
                     MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                SelectTabOf(dtgFunctionEquipment);
                 dtgFunctionEquipment.Focus();
                 return false;
             }
@@ -666,10 +689,10 @@ namespace RawMat.ViewsMaterial.Setting
         {
             var checks = new[]
             {
-                (Name: "Regular Check", Combo: cboRegularCheck, Tab: _tabs[0]),
-                (Name: "Function Check", Combo: cboFunctionCheck, Tab: _tabs[1]),
-                (Name: "Dimension Check", Combo: cboDimensionCheck, Tab: _tabs[2]),
-                (Name: "Appearance Check", Combo: cboAppearanceCheck, Tab: _tabs[3])
+                (Name: "Regular Check", Combo: cboRegularCheck, Tab: _tabs[0], Page: tabRegularCheckDetails),
+                (Name: "Function Check", Combo: cboFunctionCheck, Tab: _tabs[1], Page: tabFunctionCheckDetails),
+                (Name: "Dimension Check", Combo: cboDimensionCheck, Tab: _tabs[2], Page: tabDimensionCheckDetails),
+                (Name: "Appearance Check", Combo: cboAppearanceCheck, Tab: _tabs[3], Page: tabAppearanceCheckDetails)
             };
 
             foreach (var check in checks)
@@ -684,6 +707,7 @@ namespace RawMat.ViewsMaterial.Setting
                 {
                     MessageBox.Show($"{check.Name}: กรุณาเลือก Inspection Level", "Warning",
                         MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    tabDetails.SelectedTab = check.Page;
                     check.Tab.CboInspectionLevel.Focus();
                     return false;
                 }
@@ -714,7 +738,8 @@ namespace RawMat.ViewsMaterial.Setting
                 {
                     MessageBox.Show($"{check.Name}: กรุณาระบุ Inspection Qty มากกว่า 0", "Warning",
                         MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    if (check.Tab.CboInspectionQty != null && check.Tab.CboInspectionQty.Visible)
+                    tabDetails.SelectedTab = check.Page;
+                    if (UsesQtyCombo(check.Tab))
                     {
                         check.Tab.CboInspectionQty.Focus();
                     }
@@ -731,12 +756,26 @@ namespace RawMat.ViewsMaterial.Setting
                 {
                     MessageBox.Show($"{check.Name}: กรุณาเลือก Normal/Reduce และ Inspection Level", "Warning",
                         MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    tabDetails.SelectedTab = check.Page;
                     check.Tab.CboNormalReduce.Focus();
                     return false;
                 }
             }
 
             return true;
+        }
+
+        /// <summary>เปิด Tab ที่ Control นี้อยู่ ให้คนตั้งค่าเห็นช่องที่ต้องแก้ (Focus อย่างเดียวไม่พาไป Tab อื่น)</summary>
+        private void SelectTabOf(Control control)
+        {
+            for (Control c = control; c != null; c = c.Parent)
+            {
+                if (c is TabPage page && page.Parent == tabDetails)
+                {
+                    tabDetails.SelectedTab = page;
+                    return;
+                }
+            }
         }
 
         private static bool HasPositiveComboValue(ComboBox combo)
@@ -801,6 +840,7 @@ namespace RawMat.ViewsMaterial.Setting
                 {
                     MessageBox.Show("Function Check Method: Order ต้องเป็นเลขจำนวนเต็มมากกว่า 0",
                         "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    SelectTabOf(dtg_function_Check);
                     dtg_function_Check.CurrentCell = row.Cells["CHECK_ORDER"];
                     return false;
                 }
@@ -808,6 +848,7 @@ namespace RawMat.ViewsMaterial.Setting
                 {
                     MessageBox.Show($"Function Check Method: Order {order} ซ้ำกัน",
                         "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    SelectTabOf(dtg_function_Check);
                     dtg_function_Check.CurrentCell = row.Cells["CHECK_ORDER"];
                     return false;
                 }
@@ -815,6 +856,7 @@ namespace RawMat.ViewsMaterial.Setting
                 {
                     MessageBox.Show("Function Check Method: กรุณาระบุวิธีการทดสอบ",
                         "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    SelectTabOf(dtg_function_Check);
                     dtg_function_Check.CurrentCell = row.Cells["CHECK_DETAIL"];
                     return false;
                 }
@@ -822,6 +864,7 @@ namespace RawMat.ViewsMaterial.Setting
                 {
                     MessageBox.Show("Function Check Method ยาวเกิน 255 ตัวอักษร",
                         "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    SelectTabOf(dtg_function_Check);
                     dtg_function_Check.CurrentCell = row.Cells["CHECK_DETAIL"];
                     return false;
                 }
@@ -847,6 +890,7 @@ namespace RawMat.ViewsMaterial.Setting
                 {
                     MessageBox.Show($"{gridName}: กรุณาระบุ Order", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     dtg.CurrentCell = row.Cells["POINT_ORDER"];
+                    SelectTabOf(dtg);
                     dtg.Focus();
                     return false;
                 }
@@ -855,6 +899,7 @@ namespace RawMat.ViewsMaterial.Setting
                 {
                     MessageBox.Show($"{gridName}: Order ต้องเป็นตัวเลข", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     dtg.CurrentCell = row.Cells["POINT_ORDER"];
+                    SelectTabOf(dtg);
                     dtg.Focus();
                     return false;
                 }
@@ -863,6 +908,7 @@ namespace RawMat.ViewsMaterial.Setting
                 {
                     MessageBox.Show($"{gridName}: กรุณาเลือก Equipment", "Warning", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     dtg.CurrentCell = row.Cells["EQUIPMENT_TYPE"];
+                    SelectTabOf(dtg);
                     dtg.Focus();
                     return false;
                 }
@@ -1035,16 +1081,21 @@ namespace RawMat.ViewsMaterial.Setting
             );
         }
 
-        private void dtgRegularEquipment_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
+        /// <summary>
+        /// เกณฑ์ Min / Max ตัดศูนย์ท้ายทิ้งตามกติกา NumberDisplay (3.500000 / 3.50 → 3.5) ทั้งตาราง Regular และ Dimension
+        /// เดิมตาราง Regular บังคับ "0.000###" (โชว์ 3.500) ไม่เหมือนตาราง Dimension และหน้าตรวจ
+        /// ต้องทำใน CellFormatting เพราะตอน Add คอลัมน์เป็น string ซึ่ง DefaultCellStyle.Format ไม่มีผล
+        /// </summary>
+        private void dtgCriteria_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
         {
-            if (e.RowIndex < 0 || e.ColumnIndex < 0 || e.Value == null) return;
+            if (e.RowIndex < 0 || e.ColumnIndex < 0) return;
 
-            string columnName = dtgRegularEquipment.Columns[e.ColumnIndex].Name;
+            string columnName = ((DataGridView)sender).Columns[e.ColumnIndex].Name;
             if (columnName != "CRITERIA_MIN" && columnName != "CRITERIA_MAX") return;
 
-            if (decimal.TryParse(e.Value.ToString(), out decimal value))
+            if (Utilities.NumberDisplay.TryTrimCell(e.Value, out string text))
             {
-                e.Value = value.ToString("0.000###");
+                e.Value = text;
                 e.FormattingApplied = true;
             }
         }
@@ -1148,10 +1199,10 @@ namespace RawMat.ViewsMaterial.Setting
             dtFunctionChecks = _controller.SearchFunctionCheckSetting(dataItem);
             dtDimensionEquipment = _controller.SearchDimensionEquipmentSetting(dataItem);
 
-            if (dtRegularEquipment == null) dtRegularEquipment = CreateEquipmentTable();
-            if (dtFunctionEquipment == null) dtFunctionEquipment = CreateEquipmentTable();
+            if (dtRegularEquipment == null) dtRegularEquipment = CreateEquipmentGridTable();
+            if (dtFunctionEquipment == null) dtFunctionEquipment = CreateEquipmentGridTable();
             if (dtFunctionChecks == null) dtFunctionChecks = CreateFunctionCheckTable();
-            if (dtDimensionEquipment == null) dtDimensionEquipment = CreateEquipmentTable();
+            if (dtDimensionEquipment == null) dtDimensionEquipment = CreateEquipmentGridTable();
 
             dtgRegularEquipment.DataSource = dtRegularEquipment;
             dtgFunctionEquipment.DataSource = dtFunctionEquipment;
@@ -1242,10 +1293,25 @@ namespace RawMat.ViewsMaterial.Setting
             }
         }
 
-        /// <summary>อ่านค่าจากตัวที่กำลังโชว์อยู่ ไม่ใช่จากช่องกรอกเสมอ</summary>
+        /// <summary>
+        /// Tab นี้ใช้ Dropdown จำนวนต่อ Cavity หรือช่องกรอก — ตัดสินจาก Inspection Type ที่เลือก (กฎเดียวกับ SetQtyUnitLabel)
+        /// ห้ามดูจาก .Visible : WinForms คืน false ให้ Control ที่อยู่ใน Tab ที่ไม่ได้เปิดอยู่เสมอ
+        /// เดิมกด Save ตอนเปิด Tab Regular อยู่ Tab Dimension จะไปอ่านช่องกรอกที่ซ่อนอยู่ (ว่าง = 0)
+        /// แล้วขึ้น "กรุณาระบุ Inspection Qty มากกว่า 0" ทั้งที่เลือกจำนวนไว้แล้ว
+        /// </summary>
+        private static bool UsesQtyCombo(TabDescriptor tab)
+        {
+            if (tab.CboInspectionQty == null) return false;
+
+            string level = tab.CboInspectionLevel.Text.Trim();
+            return level.Equals(SAMPLING_CAVITY_TXT, StringComparison.OrdinalIgnoreCase)
+                || level.Equals(SAMPLING_TABLE_TXT, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>อ่านค่าจากตัวที่ใช้อยู่ตาม Inspection Type ไม่ใช่จากช่องกรอกเสมอ</summary>
         private static string GetSamplingQty(TabDescriptor tab)
         {
-            if (tab.CboInspectionQty != null && tab.CboInspectionQty.Visible)
+            if (UsesQtyCombo(tab))
             {
                 var choice = tab.CboInspectionQty.SelectedItem as QtyChoice;
                 return choice == null ? "0" : choice.Value;

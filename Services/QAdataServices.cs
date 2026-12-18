@@ -552,6 +552,14 @@ namespace RawMat.Services
             _resultData = base.SearchBySql(sql);
             return _resultData;
         }
+
+        public OutputOnDbProperty RegularSampQtyLotSize(QAdataProperty dataItem)
+        {
+            strConnection = ConfigurationManager.ConnectionStrings["ConnectionStrMysqlQA"].ConnectionString;
+            sql = sqlFactory.RegularSampQtyLotSize(dataItem);
+            _resultData = base.SearchBySql(sql);
+            return _resultData;
+        }
         public OutputOnDbProperty InsertReportLotNoList(QAdataProperty dataItem)
         {
             List<string> sqlList = new List<string>();

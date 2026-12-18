@@ -1209,7 +1209,14 @@ namespace RawMat.ViewsMaterial.PackingCheck
 
                     propQA.dtgPackingSize = dtg_packing_size;
 
-                    int makeApp = conQA.NeedAppearCheck(propQA);
+                    // ใบนี้ต้องตรวจ Appearance ไหม : ยึดสถานะในใบ (ตัดสินตอนออกใบ) ไม่ใช่ Setting ปัจจุบัน
+                    // ถ้าปิด Appearance ใน Setting หลังออกใบ เดิมจะไม่คำนวณ Inspection Qty
+                    // แต่รายการ Appearance ต้องมี Inspection Qty ใบจึงค้างไม่ขึ้นรายการ (ดู B08Export.StepNeeded)
+                    // เดิม : int makeApp = conQA.NeedAppearCheck(propQA);
+                    DataRow reportHeader = RawMat.ViewsMaterial.ReceiveWH.B08Export.LoadReportHeader(conQA, propQA.Report_No);
+                    int makeApp = reportHeader != null
+                        ? (RawMat.ViewsMaterial.ReceiveWH.B08Export.StepNeeded(reportHeader, "Appearance_Check", "Appearance_Check_Need") ? 1 : 0)
+                        : conQA.NeedAppearCheck(propQA); // หาใบไม่เจอ : ใช้ Setting แบบเดิม
 
                     if (makeApp == 1)
                     {

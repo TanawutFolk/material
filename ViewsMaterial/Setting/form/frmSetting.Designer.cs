@@ -20,6 +20,7 @@
             this.pn_SettingMenu = new System.Windows.Forms.Panel();
             this.pn_buttonSwap = new System.Windows.Forms.Panel();
             this.btnNgModeSetting = new System.Windows.Forms.Button();
+            this.btnMonitorSetting = new System.Windows.Forms.Button();
             this.btnEquipmentSetting = new System.Windows.Forms.Button();
             this.btn_InspectionSetting = new System.Windows.Forms.Button();
             this.btn_EmployeeSetting = new System.Windows.Forms.Button();
@@ -42,15 +43,29 @@
             // 
             // pn_buttonSwap
             // 
+            this.pn_buttonSwap.Controls.Add(this.btnMonitorSetting);
             this.pn_buttonSwap.Controls.Add(this.btnNgModeSetting);
             this.pn_buttonSwap.Controls.Add(this.btnEquipmentSetting);
             this.pn_buttonSwap.Controls.Add(this.btn_InspectionSetting);
             this.pn_buttonSwap.Controls.Add(this.btn_EmployeeSetting);
             this.pn_buttonSwap.Location = new System.Drawing.Point(3, 136);
             this.pn_buttonSwap.Name = "pn_buttonSwap";
-            this.pn_buttonSwap.Size = new System.Drawing.Size(136, 229);
+            this.pn_buttonSwap.Size = new System.Drawing.Size(136, 279);
             this.pn_buttonSwap.TabIndex = 4;
-            // 
+            //
+            // btnMonitorSetting
+            //
+            this.btnMonitorSetting.BackColor = System.Drawing.Color.White;
+            this.btnMonitorSetting.FlatStyle = System.Windows.Forms.FlatStyle.Popup;
+            this.btnMonitorSetting.Font = new System.Drawing.Font("Microsoft YaHei", 11.25F, System.Drawing.FontStyle.Bold);
+            this.btnMonitorSetting.Location = new System.Drawing.Point(-6, 208);
+            this.btnMonitorSetting.Name = "btnMonitorSetting";
+            this.btnMonitorSetting.Size = new System.Drawing.Size(130, 51);
+            this.btnMonitorSetting.TabIndex = 6;
+            this.btnMonitorSetting.Text = "Monitor";
+            this.btnMonitorSetting.UseVisualStyleBackColor = false;
+            this.btnMonitorSetting.Click += new System.EventHandler(this.btnMonitorSetting_Click);
+            //
             // btnNgModeSetting
             // 
             this.btnNgModeSetting.BackColor = System.Drawing.Color.White;
@@ -155,5 +170,6 @@
         private System.Windows.Forms.Panel pn_buttonSwap;
         private System.Windows.Forms.Button btnEquipmentSetting;
         private System.Windows.Forms.Button btnNgModeSetting;
+        private System.Windows.Forms.Button btnMonitorSetting;
     }
 }

@@ -28,6 +28,11 @@ namespace RawMat.ViewsMaterial.Main
         private const string DeleteColumnName = "DeleteReport";
         private const string B08ColumnName = "ExportB08";
 
+        // Mcode Monitor : คอลัมน์ "Monitor" สร้างจาก Report_Type + ผลนับ (MONITOR_*) กดแล้วเปิด Modal รายละเอียด
+        private const string MonitorColumnName = "Monitor";
+        private const string ReportTypeColumnName = "Report Type";
+        private static readonly string[] HiddenMonitorColumns = { "Report_Type", "MONITOR_RESULT", "MONITOR_SEQ", "MONITOR_CYCLE", "MONITOR_NG_BEFORE" };
+
         // ตัวแปรนับจำนวนการคลิก
         private int clickCount = 0;
 
@@ -70,11 +75,22 @@ namespace RawMat.ViewsMaterial.Main
 
                 await Task.Run(() =>
                 {
+                    // ตามนับใบ Monitor ที่ตรวจครบแล้วแต่ยังไม่ได้นับ (เช่นตอนบันทึกผลต่อฐานไม่ได้) ก่อนดึงข้อมูลมาแสดง
+                    try
+                    {
+                        MonitorCounter.RecordPending();
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.WriteLine("MonitorCounter.RecordPending : " + ex.Message);
+                    }
+
                     QAdataControllers controller = new QAdataControllers();
                     dbToday = controller.SearchToday();
                     data = statusProcessOnly
                         ? controller.SearchReceiveMatStatusProcess()
                         : controller.SearchReceiveMatAll();
+                    AddMonitorColumn(data);
                 });
 
                 if (IsDisposed)
@@ -127,6 +143,88 @@ namespace RawMat.ViewsMaterial.Main
             if (dtg_receiveMatSearch.Columns.Contains("Report No"))
             {
                 dtg_receiveMatSearch.Columns["Report No"].Frozen = true;
+            }
+
+            foreach (string column in HiddenMonitorColumns)
+            {
+                if (dtg_receiveMatSearch.Columns.Contains(column))
+                {
+                    dtg_receiveMatSearch.Columns[column].Visible = false;
+                }
+            }
+        }
+
+        /// <summary>
+        /// เพิ่มคอลัมน์ Monitor (Good n/3 , NG , รอผล , Replacement (ไม่นับ)) และย้าย Report Type / Monitor มาไว้ถัดจาก M-CODE
+        /// รอบไหนเจอ NG แล้ว ใบหลังจากนั้นขึ้น NG ทั้งหมด ไม่ขึ้น Good n/3 อีก (MONITOR_NG_BEFORE)
+        /// </summary>
+        private static void AddMonitorColumn(DataTable data)
+        {
+            if (data == null || !data.Columns.Contains("Report_Type") || data.Columns.Contains(MonitorColumnName))
+            {
+                return;
+            }
+
+            DataColumn monitorColumn = data.Columns.Add(MonitorColumnName, typeof(string));
+            foreach (DataRow row in data.Rows)
+            {
+                int.TryParse(ColumnText(row, "MONITOR_NG_BEFORE"), out int ngBefore);
+                row[monitorColumn] = MonitorCounter.DisplayText(
+                    ColumnText(row, "Report_Type"),
+                    ColumnText(row, "Invoice No"),
+                    ColumnText(row, "MONITOR_RESULT"),
+                    ColumnText(row, "MONITOR_SEQ"),
+                    ngBefore > 0);
+            }
+
+            if (data.Columns.Contains("M-CODE"))
+            {
+                int position = data.Columns["M-CODE"].Ordinal + 1;
+                if (data.Columns.Contains(ReportTypeColumnName))
+                {
+                    data.Columns[ReportTypeColumnName].SetOrdinal(position++);
+                }
+
+                monitorColumn.SetOrdinal(position);
+            }
+        }
+
+        private static string ColumnText(DataRow row, string column)
+        {
+            return row.Table.Columns.Contains(column) && row[column] != DBNull.Value
+                ? Convert.ToString(row[column]).Trim()
+                : string.Empty;
+        }
+
+        private static bool IsMonitorLink(DataGridViewRow row)
+        {
+            return row != null
+                && row.DataGridView.Columns.Contains("MONITOR_CYCLE")
+                && row.Cells["MONITOR_CYCLE"].Value != null
+                && row.Cells["MONITOR_CYCLE"].Value != DBNull.Value;
+        }
+
+        private void OpenMonitorDetail(int rowIndex)
+        {
+            DataGridViewRow row = dtg_receiveMatSearch.Rows[rowIndex];
+            if (!IsMonitorLink(row))
+            {
+                string text = GetGridCellText(row, MonitorColumnName);
+                if (text == "รอผล")
+                {
+                    MessageBox.Show("ใบนี้ยังตรวจไม่ครบทุกขั้น จึงยังไม่นับผล Monitor", "Mcode Monitor",
+                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+                return;
+            }
+
+            string mCode = GetGridCellText(row, "M-CODE");
+            string reportNo = GetGridCellText(row, "Report No");
+            int.TryParse(GetGridCellText(row, "MONITOR_CYCLE"), out int cycleNo);
+
+            using (var frm = new frmMonitorDetail(mCode, cycleNo, reportNo))
+            {
+                frm.ShowDialog(this);
             }
         }
 
@@ -348,6 +446,28 @@ namespace RawMat.ViewsMaterial.Main
                 e.CellStyle.SelectionForeColor = Color.Blue;
                 e.CellStyle.SelectionBackColor = Color.LightBlue;
             }
+
+            if (dtg_receiveMatSearch.Columns[e.ColumnIndex].Name == MonitorColumnName && e.RowIndex >= 0)
+            {
+                string text = Convert.ToString(e.Value);
+                bool link = IsMonitorLink(dtg_receiveMatSearch.Rows[e.RowIndex]);
+
+                if (text == "NG")
+                {
+                    e.CellStyle.ForeColor = Color.Red;
+                    e.CellStyle.SelectionForeColor = Color.Red;
+                }
+                else if (text.StartsWith("Good", StringComparison.Ordinal))
+                {
+                    e.CellStyle.ForeColor = Color.Green;
+                    e.CellStyle.SelectionForeColor = Color.Green;
+                }
+
+                if (link)
+                {
+                    e.CellStyle.Font = new Font(dtg_receiveMatSearch.Font, FontStyle.Bold | FontStyle.Underline);
+                }
+            }
         }
 
         // เปลี่ยน cursor เป็นรูปมือเมื่อเมาส์วางบนคอลัมน์ "Regular No"
@@ -356,7 +476,8 @@ namespace RawMat.ViewsMaterial.Main
             if (e.RowIndex >= 0 && e.ColumnIndex >= 0)
             {
                 if (dtg_receiveMatSearch.Columns[e.ColumnIndex].Name == "Regular No" ||
-                    dtg_receiveMatSearch.Columns[e.ColumnIndex].HeaderText == "Regular No")
+                    dtg_receiveMatSearch.Columns[e.ColumnIndex].HeaderText == "Regular No" ||
+                    (dtg_receiveMatSearch.Columns[e.ColumnIndex].Name == MonitorColumnName && IsMonitorLink(dtg_receiveMatSearch.Rows[e.RowIndex])))
                 {
                     dtg_receiveMatSearch.Cursor = Cursors.Hand;
                 }
@@ -393,6 +514,12 @@ namespace RawMat.ViewsMaterial.Main
                 if (columnName == B08ColumnName)
                 {
                     ExportB08Report(e.RowIndex);
+                    return;
+                }
+
+                if (columnName == MonitorColumnName)
+                {
+                    OpenMonitorDetail(e.RowIndex);
                     return;
                 }
 

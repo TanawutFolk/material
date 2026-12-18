@@ -436,8 +436,9 @@ namespace RawMat.ViewsMaterial.DimensionCheck
                 DataGridViewComboBoxCell comboBoxCell = new DataGridViewComboBoxCell();
                 // ต้องใช้ค่าตามเกณฑ์จริง ไม่ผูกกับ 1/0 ให้ตรงกับหน้ากรอกค่า
                 // ไม่งั้นจุดที่ตั้งเกณฑ์เป็นเลขอื่นจะโชว์ช่องว่างเพราะหาค่าเดิมในรายการไม่เจอ
-                string okValue = minValue.ToString(System.Globalization.CultureInfo.InvariantCulture);
-                string ngValue = (minValue - 1).ToString(System.Globalization.CultureInfo.InvariantCulture);
+                // key ต้องตัดศูนย์แบบเดียวกับ VALUE (NumberDisplay.Trim) เกณฑ์จาก DB เป็น 1.000000 แต่ VALUE เป็น "1"
+                string okValue = minValue.ToString(NumberDisplay.GridFormat, CultureInfo.InvariantCulture);
+                string ngValue = (minValue - 1).ToString(NumberDisplay.GridFormat, CultureInfo.InvariantCulture);
 
                 comboBoxCell.DataSource = new List<KeyValuePair<string, string>>
                 {
@@ -734,7 +735,7 @@ namespace RawMat.ViewsMaterial.DimensionCheck
 
                         if (canCalculate)
                         {
-                            row["VALUE"] = sum.ToString();
+                            row["VALUE"] = sum.ToString(NumberDisplay.GridFormat, CultureInfo.InvariantCulture);
                             pointValues[MakePointKey(row)] = sum;
                         }
                         else

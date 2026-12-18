@@ -52,6 +52,14 @@ namespace RawMat.ViewsMaterial.Setting
         private static readonly Regex SamplingTableText = new Regex(
             @"^(S-[1-4]|I{1,3})\s+(Normal|Reduce)(?:\s+Cavity\s*(?:≥|>=)\s*(\d+)\s*(?:pcs?\.?)?)?$",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        // ตาราง AQL ในเอกสารมี 3 ขั้น : ตาราง (Normal / Reduce) → กลุ่มระดับ (Special Level = S-1..S-4 , Normal Level = I..III) → ระดับ
+        // โปรแกรมเก็บแค่ตาราง + ระดับ (กลุ่มรู้ได้จากระดับ) บางช่องเขียนครบ 3 ขั้น เช่น "Reduce II Normal" = ตาราง Reduce ระดับ II
+        // คำว่า Normal ท้ายคือชื่อกลุ่ม Normal Level ไม่ใช่ตาราง Normal (ผู้ใช้ยืนยัน 2026-12-17)
+        private static readonly Regex SamplingTableWithGroupText = new Regex(
+            @"^(Normal|Reduce)\s+(I{1,3})\s+Normal(?:\s+Level)?(?:\s+Cavity\s*(?:≥|>=)\s*(\d+)\s*(?:pcs?\.?)?)?$",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        // "Cavity ≥1" / "Cavity = 1 Pc" ไม่มีระดับ = ตรวจ n ชิ้นต่อ Cavity แบบ Pc/Cavity (ผู้ใช้ยืนยัน 2026-12-17)
+        private static readonly Regex CavityOnlyText = new Regex(@"^Cavity\s*(?:≥|>=|=)\s*(\d+)\s*(?:pcs?\.?)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex PerCavityText = new Regex(@"^(\d+)\s*pcs?\.?\s*/\s*cavity$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex FixText = new Regex(@"^(\d+)\s*pcs?\.?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         private static readonly Regex PercentText = new Regex(@"^(\d+)\s*%\s*/\s*lot$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
@@ -672,6 +680,18 @@ namespace RawMat.ViewsMaterial.Setting
                 return result;
             }
 
+            match = SamplingTableWithGroupText.Match(value);
+            if (match.Success && Levels.Contains(match.Groups[2].Value.ToUpperInvariant()))
+            {
+                ParsedSampling result = Readable(SamplingTable, match.Groups[3].Success ? int.Parse(match.Groups[3].Value, CultureInfo.InvariantCulture) : 0);
+                result.Setting.Strictness = CultureInfo.InvariantCulture.TextInfo.ToTitleCase(match.Groups[1].Value.ToLowerInvariant());
+                result.Setting.Level = match.Groups[2].Value.ToUpperInvariant();
+                return result;
+            }
+
+            match = CavityOnlyText.Match(value);
+            if (match.Success) { return Readable(SamplingPerCavity, int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)); }
+
             match = PerCavityText.Match(value);
             if (match.Success) { return Readable(SamplingPerCavity, int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture)); }
 
@@ -928,7 +948,7 @@ namespace RawMat.ViewsMaterial.Setting
 
             if (item.SimilarInDb.Length > 0)
             {
-                reasons.Add($"ในโปรแกรมมี {item.SimilarInDb} (อาจพิมพ์ผิด ถาม QA ก่อน)");
+                reasons.Add($"ในโปรแกรมมี {item.SimilarInDb} (อาจพิมพ์ผิด เช็คจาก zz5 และ Setting)");
             }
 
             List<string> unreadable = CheckNames.Where((name, i) => !fileRow.Checks[i].Readable).ToList();

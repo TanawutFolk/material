@@ -380,6 +380,12 @@ namespace RawMat.Models
             return resultData;
         }
 
+        public OutputOnDbProperty RegularSampQtyLotSize(QAdataProperty dataItem)
+        {
+            resultData = services.RegularSampQtyLotSize(dataItem);
+            return resultData;
+        }
+
         public OutputOnDbProperty UpdateReportStatusLotNo(QAdataProperty dataItem)
         {
             resultData = services.UpdateReportStatusLotNo(dataItem);

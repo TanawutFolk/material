@@ -108,27 +108,62 @@ namespace RawMat.ViewsMaterial.ReceiveMat
             dataItem.Receive_Date = dataItem.dtReceiveDate.ToString("yyyy-MM-dd");
             dataItem.EMP_ID = employee.EMP_CODE;
 
+            // ประเภทใบ :
+            //   อยู่ใน ZZ5 (Inspection List INUSE = 1)              → Type 1 (ZZ5 มาก่อน)
+            //   ตั้ง Mcode Monitor ไว้ (Setting > Monitor , Active)  → Type 2 Monitor Replacement (ไม่นับ Good / NG)
+            //   ไม่อยู่ทั้งสองที่                                      → ไม่ให้ออกใบ ต้องไปตั้งค่าก่อน
+            // ทั้ง Type 1 และ 2 ตรวจตาม Need flag ใน info_mat_inspection_list
+            //   (ค่าการตรวจของ Monitor ตั้งที่ Setting > Monitor เก็บแถวเดียวกันแต่ INUSE = 0 = ไม่อยู่ใน ZZ5)
+            bool isMonitor;
+            try
+            {
+                isMonitor = RawMat.Services.MonitorServices.IsActiveMonitor(dataItem.M_CODE);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show("Error ไม่สามารถเชื่อมต่อ Database ได้ (Mcode Monitor)\n" + ex.Message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
+            }
+
+            bool inZz5 = conQA.SearchInspectionList(dataItem) >= 1;
+            if (!isMonitor && !inZz5)
+            {
+                CustomMsgBoxBase.ShowCustomMessageBox(
+                    $"M-Code : {dataItem.M_CODE}" + "\n" +
+                    "ไม่อยู่ใน Inspection List (ZZ5) และไม่ได้ตั้ง Monitor" + "\n" +
+                    "กรุณาตั้งค่าที่ Setting ก่อนออกใบ",
+                    "ยังไม่ได้ตั้งค่า",
+                    CustomMsgBoxBase.MessageBoxIconType.Warning,
+                    backColor: Color.Orange,
+                    fontSize: 16f);
+                return;
+            }
+
+            // อยู่ใน ZZ5 แล้ว = ตรวจปกติทุก Lot อยู่แล้ว → Type 1 เสมอ (Monitor มีไว้สำหรับ M-Code ที่ไม่อยู่ใน ZZ5)
+            if (inZz5) isMonitor = false;
+
+            string reportType = isMonitor ? "2" : "1";
+
             // หาไฟล์ก่อนถามยืนยัน แล้วเอาผลไปโชว์ในกล่อง — วันที่ที่เลือกคือวันในชื่อไฟล์ที่จะไปหา
             // เดิมเช็คไฟล์หลังกด YES แล้ว user ไม่รู้ว่าไม่เจอ ออกใบซ้ำหลายใบเพื่อเดาวัน
+            //   Keep_Data_Need = 0           →  ไม่ต้องมีไฟล์ (skip)
             //   Type 1 + Keep_Data_Need = 1  →  KeepDataPath\yyyy\yyyyMMdd_MCODE_Replacement
-            //   Type 1 + Keep_Data_Need = 0  →  ไม่ต้องมีไฟล์ (skip)
-            //   ไม่อยู่ใน list (Type 2 Monitor) →  MonitorPath\MCODE
-            int foundList = conQA.SearchInspectionList(dataItem);
-            int keep = foundList == 1 ? conQA.NeedKeepData(dataItem) : 0;
-            bool needFile = !(foundList == 1 && keep != 1);
+            //   Type 2 + Keep_Data_Need = 1  →  MonitorPath\MCODE (TODO : กฎชื่อไฟล์ Monitor ยังรอสรุป)
+            int keep = conQA.NeedKeepData(dataItem);
+            bool needFile = keep == 1;
             string fileBase;
-            if (foundList == 1)
+            if (isMonitor)
             {
-                fileBase = Path.Combine(ConfigurationManager.AppSettings["KeepDataPath"], dataItem.dtReceiveDate.ToString("yyyy"), dataItem.dtReceiveDate.ToString("yyyyMMdd") + "_" + dataItem.M_CODE + "_Replacement");
+                fileBase = Path.Combine(ConfigurationManager.AppSettings["MonitorPath"], dataItem.M_CODE);
             }
             else
             {
-                fileBase = Path.Combine(ConfigurationManager.AppSettings["MonitorPath"], dataItem.M_CODE);
+                fileBase = Path.Combine(ConfigurationManager.AppSettings["KeepDataPath"], dataItem.dtReceiveDate.ToString("yyyy"), dataItem.dtReceiveDate.ToString("yyyyMMdd") + "_" + dataItem.M_CODE + "_Replacement");
             }
             string foundFile = needFile ? DocPreviewCls.FindDocument(fileBase) : null;
             bool fileExists = foundFile != null;
 
-            string confirmMsg = $"Report No. : {newReportNo}" + "\n" +
+            string confirmMsg = $"Report No. : {newReportNo}" + (isMonitor ? "   (Monitor)" : "") + "\n" +
                                 $"Receive Date : {dataItem.dtReceiveDate:yyyy-MM-dd}" + "\n" +
                                 $"M-Code : {dataItem.M_CODE}   Qty : {dataItem.Qty}" + "\n";
             string confirmTitle;
@@ -171,10 +206,9 @@ namespace RawMat.ViewsMaterial.ReceiveMat
                 return;
             }
 
-            if (foundList == 1)
             {
 
-                //มีใน zz5 , check ว่าต้อง skip document/regular
+                //มีใน zz5 หรือเป็น Mcode Monitor , check ว่าต้อง skip document/regular
                 dataItem.process = "Keep_Data";
 
                 //check spec m-code keep-data?
@@ -252,37 +286,8 @@ namespace RawMat.ViewsMaterial.ReceiveMat
                     dataItem.app_check_status = "3";
                 }
 
-
-            }
-            else
-            {
-    
-                // เป็น temp => เป็น monitor (เช็คไฟล์ไปแล้วตอนก่อนถามยืนยัน)
-                if (fileExists)
-                {
-                    dataItem.inProcStatus = "8";
-                    dataItem.reportStatus = "8";
-                    dataItem.keep_data_status = "1";
-                    dataItem.reg_check_status = "3";
-                    dataItem.dim_check_status = "3";
-                    dataItem.func_check_status = "3";
-                    dataItem.app_check_status = "3";
-                    dataItem.Report_Type = "2";
-
-                }
-                else
-                {
-                    // ไม่เจอไฟล์ monitor → keep_data pending (6) แต่ Receive_WH คง 8 ด้วยเหตุผลเดียวกับ branch Type 1 ด้านบน
-                    dataItem.inProcStatus = "8";
-                    dataItem.reportStatus = "6";
-                    dataItem.keep_data_status = "6";
-                    dataItem.reg_check_status = "3";
-                    dataItem.dim_check_status = "3";
-                    dataItem.func_check_status = "3";
-                    dataItem.app_check_status = "3";
-                    dataItem.Report_Type = "2";
-
-                }
+                // Type 2 = Mcode Monitor Replacement (เดิม Type 2 คือ M-Code นอก list และข้ามทุกขั้น ตอนนี้ตรวจตาม list เหมือน Type 1)
+                dataItem.Report_Type = reportType;
             }
 
             if (conQA.InsertReportStatusAndReceiveMat(dataItem) == true)

@@ -71,6 +71,58 @@ namespace RawMat.ViewsMaterial.ReceiveWH
             return header.Rows.Count > 0 && IsComplete(header.Rows[0]);
         }
 
+        // ---------- ขั้นไหนที่ใบนี้ต้องตรวจ : ยึดสถานะในใบ ไม่ใช่ Setting ปัจจุบัน ----------
+        // ตอนออกใบ (Issue Check Sheet / Replacement) ตัดสินจาก Setting ไว้แล้ว : ต้องตรวจ = ว่าง , ไม่ต้อง = 3
+        // Setting อาจถูกแก้หลังออกใบ ถ้ายังอ่าน *_Need ใบจะค้างหรือข้ามขั้นผิดไปจากตอนออกใบ
+        // ช่องว่างในใบที่ปิดไปแล้ว (รับเข้า WH / ยกเลิก) อาจเป็นข้อมูลเก่า จึงถอยไปใช้ *_Need แบบเดิม
+        // ต้องตรงกับ OpenReportCondition ใน QAdataSQL
+
+        /// <summary>แถวสถานะของใบ (B08Header) : null ถ้าหาไม่เจอ ให้ผู้เรียกถอยไปใช้ *_Need แบบเดิม</summary>
+        public static DataRow LoadReportHeader(QAdataControllers conQA, string reportNo)
+        {
+            if (conQA == null || string.IsNullOrWhiteSpace(reportNo))
+            {
+                return null;
+            }
+
+            DataTable header = conQA.B08Header(new QAdataProperty { Report_No = reportNo });
+            return header != null && header.Rows.Count > 0 ? header.Rows[0] : null;
+        }
+
+        /// <summary>ใบยังเปิดอยู่ : ยังไม่รับเข้า WH (1) และไม่ถูกยกเลิก (5)</summary>
+        public static bool IsOpenReport(DataRow header)
+        {
+            string receiveWh = Text(header, "Receive_WH");
+            return receiveWh != "1" && receiveWh != "5" && Text(header, "Keep_Data") != "5";
+        }
+
+        /// <summary>
+        /// ใบนี้ต้องตรวจขั้นนี้ไหม : 3 = ข้าม , มีสถานะอื่น = ต้องตรวจ (ตรวจแล้วหรือกำลังตรวจ)
+        /// ว่าง = ใบที่เปิดอยู่ถือว่าต้องตรวจตามตอนออกใบ , ใบที่ปิดแล้วใช้ *_Need
+        /// </summary>
+        public static bool StepNeeded(DataRow header, string statusColumn, string needColumn)
+        {
+            string status = Text(header, statusColumn);
+
+            if (status == "3")
+            {
+                return false;
+            }
+
+            if (status.Length > 0)
+            {
+                return true;
+            }
+
+            return IsOpenReport(header) || Text(header, needColumn) == "1";
+        }
+
+        /// <summary>สถานะของขั้นในใบ ("" = ยังไม่ได้ตั้ง)</summary>
+        public static string StepStatus(DataRow header, string statusColumn)
+        {
+            return Text(header, statusColumn);
+        }
+
         public static string BuildFilePath(QAdataProperty dataItem)
         {
             int year = DateTime.TryParse(dataItem.Receive_Date, out DateTime receiveDate) ? receiveDate.Year : DateTime.Now.Year;
@@ -123,6 +175,10 @@ namespace RawMat.ViewsMaterial.ReceiveWH
         /// </summary>
         public static void TryAutoExport(Control owner, string reportNo)
         {
+            // Mcode Monitor : ใบ Type 2 ที่ตรวจครบแล้วนับ Good / NG (ไม่เกี่ยวกับ B08 แต่ทุกหน้าที่บันทึกผลเรียกตรงนี้อยู่แล้ว)
+            // ต้องอยู่ก่อนเช็ค IsConfigured : เครื่องที่ไม่ได้ตั้ง B08ReportPath ก็ยังต้องนับ
+            RawMat.Utilities.MonitorCounter.TryRecord(reportNo);
+
             if (!IsConfigured || string.IsNullOrWhiteSpace(reportNo))
             {
                 return;

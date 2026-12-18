@@ -670,11 +670,14 @@ namespace RawMat.ViewsMaterial.ReceiveWH
             dataItem.inspQty = Text(row, "Inspection_Qty");
             dataItem.Regular_No = Text(row, "Regular_No");
 
-            // ต้องตรวจตาม M-CODE และใบนี้ไม่ได้ถูกข้าม (3) : Regular ล็อตที่ไม่ใช่ล็อตแรกของเดือนจะเป็น 3
-            content.RegularEnabled = IsOn(row, "Regular_Check_Need") && !IsSkipped(row, "Regular_Check");
-            content.FunctionEnabled = IsOn(row, "Function_Check_Need") && !IsSkipped(row, "Function_Check");
-            content.DimensionEnabled = IsOn(row, "Dimension_Check_Need") && !IsSkipped(row, "Dimension_Check");
-            content.AppearanceEnabled = IsOn(row, "Appearance_Check_Need") && !IsSkipped(row, "Appearance_Check");
+            // ใบนี้ตรวจขั้นนั้นไหม : ยึดสถานะในใบ (3 = ข้าม : Regular ล็อตที่ไม่ใช่ล็อตแรกของเดือนจะเป็น 3)
+            // เดิมต้องเป็น *_Need = 1 ด้วย ถ้าปิดขั้นใน Setting หลังตรวจเสร็จ บล็อกที่มีผลตรวจจริงจะถูกขีดฆ่า
+            // ช่องว่างของใบที่ปิดแล้วถอยไปใช้ *_Need แบบเดิม (ดู B08Export.StepNeeded)
+            // เดิม : IsOn(row, "X_Check_Need") && !IsSkipped(row, "X_Check")
+            content.RegularEnabled = B08Export.StepNeeded(row, "Regular_Check", "Regular_Check_Need");
+            content.FunctionEnabled = B08Export.StepNeeded(row, "Function_Check", "Function_Check_Need");
+            content.DimensionEnabled = B08Export.StepNeeded(row, "Dimension_Check", "Dimension_Check_Need");
+            content.AppearanceEnabled = B08Export.StepNeeded(row, "Appearance_Check", "Appearance_Check_Need");
 
             content.IssueBy = Text(row, "Emp_Receive_WH");
             content.IssueTime = FormatDateTime(row, "Receive_WH_Date");
